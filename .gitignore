@@ -1,0 +1,13 @@
+__pycache__/
+*.py[cod]
+*.egg-info/
+dist/
+build/
+.env
+*.pkl
+saved_models/
+.venv/
+venv/
+*.log
+.DS_Store
+docker-compose.override.yml

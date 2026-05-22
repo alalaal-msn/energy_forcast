@@ -1,0 +1,187 @@
+services:
+  # PostgreSQL - 主关系数据库
+  postgres:
+    image: postgres:15
+    environment:
+      POSTGRES_USER: energy_user
+      POSTGRES_PASSWORD: energy_pass
+      POSTGRES_DB: energy_forecast
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+
+  # InfluxDB - 时序数据库（存储预测结果）
+  influxdb:
+    image: influxdb:2.7
+    environment:
+      DOCKER_INFLUXDB_INIT_MODE: setup
+      DOCKER_INFLUXDB_INIT_USERNAME: admin
+      DOCKER_INFLUXDB_INIT_PASSWORD: adminpass
+      DOCKER_INFLUXDB_INIT_ORG: energy
+      DOCKER_INFLUXDB_INIT_BUCKET: predictions
+      DOCKER_INFLUXDB_INIT_ADMIN_TOKEN: my-super-secret-token
+    ports:
+      - "8086:8086"
+    volumes:
+      - influxdb_data:/var/lib/influxdb2
+
+  # Redis - 缓存和消息队列
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "6379:6379"
+
+  # API Gateway
+  api-gateway:
+    build:
+      context: ./api-gateway
+      dockerfile: Dockerfile
+    ports:
+      - "8000:8000"
+    environment:
+      - DATABASE_URL=postgresql://energy_user:energy_pass@postgres:5432/energy_forecast
+      - REDIS_URL=redis://redis:6379
+      - TZ=Asia/Shanghai
+    depends_on:
+      - postgres
+      - redis
+
+  # Data Service - 数据采集服务
+  data-service:
+    build:
+      context: ./data-service
+      dockerfile: Dockerfile
+    ports:
+      - "8001:8001"
+    environment:
+      - DATABASE_URL=postgresql://energy_user:energy_pass@postgres:5432/energy_forecast
+      - INFLUXDB_URL=http://influxdb:8086
+      - INFLUXDB_TOKEN=my-super-secret-token
+      - TZ=Asia/Shanghai
+    volumes:
+      - ./data-service:/app
+    depends_on:
+      - postgres
+      - influxdb
+
+  # Train Service - 模型训练服务
+  train-service:
+    build:
+      context: ./train-service
+      dockerfile: Dockerfile
+    ports:
+      - "8002:8002"
+    environment:
+      - DATABASE_URL=postgresql://energy_user:energy_pass@postgres:5432/energy_forecast
+      - TZ=Asia/Shanghai
+    volumes:
+      - ./saved_models:/app/saved_models
+      - ./train-service:/app
+      - ./shared:/app/shared
+    depends_on:
+      - postgres
+
+  # Predict Service - 预测服务
+  predict-service:
+    build:
+      context: ./predict-service
+      dockerfile: Dockerfile
+    ports:
+      - "8003:8003"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    environment:
+      - DATABASE_URL=${DATABASE_URL:-postgresql://energy_user:energy_pass@postgres:5432/energy_forecast}
+      - MODEL_DIR=/app/saved_models
+      - ORACLE_CONNECTOR_URL=http://host.docker.internal:8010
+      - TZ=Asia/Shanghai
+    volumes:
+      - ./predict-service:/app
+      - ./shared:/app/shared
+      - ./saved_models:/app/saved_models
+    depends_on:
+      - postgres
+      - influxdb
+
+  # Scheduler Service - 定时任务调度
+  scheduler:
+    build:
+      context: ./scheduler
+      dockerfile: Dockerfile
+    ports:
+      - "8004:8004"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    environment:
+      - TZ=Asia/Shanghai
+      - ORACLE_CONNECTOR_URL=http://host.docker.internal:8010
+    volumes:
+      - ./scheduler:/app
+    depends_on:
+      - data-service
+      - train-service
+      - predict-service
+
+  # Prometheus - 监控 (可选)
+  # prometheus:
+  #   image: prometheus:v2.48
+  #   ports:
+  #     - "9090:9090"
+  #   volumes:
+  #     - ./monitoring/prometheus.yml:/etc/prometheus/prometheus.yml
+
+  # Grafana - 可视化 (可选)
+  # grafana:
+  #   image: grafana/grafana:10.2
+  #   ports:
+  #     - "3000:3000"
+  #   environment:
+  #     - GF_SECURITY_ADMIN_PASSWORD=admin
+  #   volumes:
+  #     - ./monitoring/grafana/provisioning:/etc/grafana/provisioning
+
+# Oracle 数据源连接器
+  oracle-connector:
+    build:
+      context: ./oracle-connector
+      dockerfile: Dockerfile
+    network_mode: "host"
+    ports:
+      - "8010:8010"
+    volumes:
+      - ./oracle-connector:/app
+    environment:
+      - ORACLE_HOST=192.168.1.102
+      - ORACLE_PORT=1521
+      - ORACLE_SID=orcl
+      - ORACLE_USER=qx
+      - ORACLE_PASSWORD=111111
+      - DATA_SERVICE_URL=http://localhost:8001
+      - TZ=Asia/Shanghai
+
+  # Web UI - 管理平台
+  web-ui:
+    build:
+      context: ./web-ui
+      dockerfile: Dockerfile
+    ports:
+      - "8005:8005"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    volumes:
+      - ./web-ui:/app
+    environment:
+      - DATA_SERVICE_URL=http://data-service:8001
+      - TRAIN_SERVICE_URL=http://train-service:8002
+      - PREDICT_SERVICE_URL=http://predict-service:8003
+      - ORACLE_CONNECTOR_URL=http://host.docker.internal:8010
+      - TZ=Asia/Shanghai
+
+volumes:
+  postgres_data:
+  influxdb_data:
+
+networks:
+  default:
+    name: energy-network

@@ -1,0 +1,32 @@
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+
+scrape_configs:
+  - job_name: 'api-gateway'
+    static_configs:
+      - targets: ['api-gateway:8000']
+        labels:
+          service: 'api-gateway'
+
+  - job_name: 'data-service'
+    static_configs:
+      - targets: ['data-service:8001']
+        labels:
+          service: 'data-service'
+
+  - job_name: 'train-service'
+    static_configs:
+      - targets: ['train-service:8002']
+        labels:
+          service: 'train-service'
+
+  - job_name: 'predict-service'
+    static_configs:
+      - targets: ['predict-service:8003']
+        labels:
+          service: 'predict-service'
+
+  - job_name: 'prometheus'
+    static_configs:
+      - targets: ['localhost:9090']

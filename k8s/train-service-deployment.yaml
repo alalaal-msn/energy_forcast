@@ -1,0 +1,57 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: train-service
+  labels:
+    app: energy-forecast
+    component: train-service
+spec:
+  replicas: 3
+  selector:
+    matchLabels:
+      component: train-service
+  template:
+    metadata:
+      labels:
+        component: train-service
+    spec:
+      containers:
+        - name: train-service
+          image: energy-forecast/train-service:latest
+          ports:
+            - containerPort: 8002
+          env:
+            - name: DATABASE_URL
+              valueFrom:
+                secretKeyRef:
+                  name: energy-secrets
+                  key: database-url
+            - name: MODEL_DIR
+              value: /app/saved_models
+          resources:
+            requests:
+              memory: "2Gi"
+              cpu: "1000m"
+              nvidia.com/gpu: "1"
+            limits:
+              memory: "4Gi"
+              cpu: "2000m"
+              nvidia.com/gpu: "1"
+          volumeMounts:
+            - name: model-storage
+              mountPath: /app/saved_models
+      volumes:
+        - name: model-storage
+          persistentVolumeClaim:
+            claimName: model-pvc
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: train-service
+spec:
+  selector:
+    component: train-service
+  ports:
+    - port: 8002
+      targetPort: 8002

@@ -1,0 +1,62 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: predict-service
+  labels:
+    app: energy-forecast
+    component: predict-service
+spec:
+  replicas: 3
+  selector:
+    matchLabels:
+      component: predict-service
+  template:
+    metadata:
+      labels:
+        component: predict-service
+    spec:
+      containers:
+        - name: predict-service
+          image: energy-forecast/predict-service:latest
+          ports:
+            - containerPort: 8003
+          env:
+            - name: DATABASE_URL
+              valueFrom:
+                secretKeyRef:
+                  name: energy-secrets
+                  key: database-url
+            - name: INFLUXDB_URL
+              value: "http://influxdb-service:8086"
+            - name: INFLUXDB_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: energy-secrets
+                  key: influxdb-token
+            - name: MODEL_DIR
+              value: /app/saved_models
+          resources:
+            requests:
+              memory: "512Mi"
+              cpu: "500m"
+            limits:
+              memory: "1Gi"
+              cpu: "1000m"
+          volumeMounts:
+            - name: model-storage
+              mountPath: /app/saved_models
+      volumes:
+        - name: model-storage
+          persistentVolumeClaim:
+            claimName: model-pvc
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: predict-service
+spec:
+  selector:
+    component: predict-service
+  ports:
+    - port: 8003
+      targetPort: 8003

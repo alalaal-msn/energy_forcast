@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>新建租户 - 能源预测系统</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background: #f5f7fa; }
+        
+        header { background: #fff; padding: 20px; box-shadow: 0 2px 4px rgba(0,0,0,0.1); margin-bottom: 20px; }
+        header h1 { color: #1a73e8; font-size: 24px; }
+        header .nav { display: flex; gap: 15px; margin-top: 15px; }
+        header .nav a { text-decoration: none; color: #5f6368; padding: 8px 16px; border-radius: 4px; }
+        header .nav a:hover, header .nav a.active { background: #e8f0fe; color: #1a73e8; }
+        
+        .container { max-width: 600px; margin: 40px auto; padding: 20px; }
+        
+        .card { background: #fff; border-radius: 8px; padding: 30px; box-shadow: 0 1px 3px rgba(0,0,0,0.1); }
+        .card h2 { color: #202124; font-size: 18px; margin-bottom: 20px; }
+        
+        .form-group { margin-bottom: 20px; }
+        .form-group label { display: block; margin-bottom: 8px; color: #5f6368; font-weight: 500; }
+        .form-group input { width: 100%; padding: 12px; border: 1px solid #ddd; border-radius: 4px; font-size: 14px; }
+        
+        .btn { display: inline-block; padding: 12px 24px; background: #1a73e8; color: white; border: none; border-radius: 4px; cursor: pointer; font-size: 14px; }
+        .btn:hover { background: #1557b0; }
+        
+        .back { display: block; margin-top: 15px; color: #5f6368; text-decoration: none; }
+    </style>
+</head>
+<body>
+    <header>
+        <div class="container" style="margin: 0 auto; padding: 0 20px;">
+            <h1>⚡ 能源预测系统</h1>
+            <nav class="nav">
+                <a href="/">仪表盘</a>
+                <a href="/tenants" class="active">租户管理</a>
+                <a href="/import">导入数据</a>
+                <a href="/models">模型管理</a>
+                <a href="/predictions">预测记录</a>
+            </nav>
+        </div>
+    </header>
+    <div class="container">
+        <div class="card">
+            <h2>新建租户</h2>
+            <form id="tenantForm">
+                <div class="form-group">
+                    <label>租户ID</label>
+                    <input type="text" name="id" required placeholder="例如: company_001">
+                </div>
+                <div class="form-group">
+                    <label>公司名称</label>
+                    <input type="text" name="name" required placeholder="例如: 示例能源公司">
+                </div>
+                <div class="form-group">
+                    <label>行业</label>
+                    <input type="text" name="industry" placeholder="例如: 制造业">
+                </div>
+                <button type="submit" class="btn">创建</button>
+            </form>
+            <a href="/tenants" class="back">← 返回列表</a>
+        </div>
+    </div>
+    
+    <script>
+        document.getElementById('tenantForm').onsubmit = async (e) => {
+            e.preventDefault();
+            const form = new FormData(e.target);
+            const data = {
+                id: form.get('id'),
+                name: form.get('name'),
+                industry: form.get('industry')
+            };
+            
+            try {
+                const res = await fetch('/api/tenants', {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify(data)
+                });
+                if (res.ok) {
+                    window.location.href = '/tenants';
+                } else {
+                    alert('创建失败');
+                }
+            } catch(err) {
+                alert('创建失败: ' + err);
+            }
+        };
+    </script>
+</body>
+</html>

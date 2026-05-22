@@ -1,0 +1,286 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>能源预测 - 能源预测系统</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background: #f5f7fa; }
+        .container { max-width: 1200px; margin: 0 auto; padding: 20px; }
+        
+        header { background: #fff; padding: 20px; box-shadow: 0 2px 4px rgba(0,0,0,0.1); margin-bottom: 20px; }
+        header h1 { color: #1a73e8; font-size: 24px; }
+        header .nav { display: flex; gap: 15px; margin-top: 15px; }
+        header .nav a { text-decoration: none; color: #5f6368; padding: 8px 16px; border-radius: 4px; }
+        header .nav a:hover, header .nav a.active { background: #e8f0fe; color: #1a73e8; }
+        
+        .card { background: #fff; border-radius: 8px; padding: 20px; margin-bottom: 20px; box-shadow: 0 1px 3px rgba(0,0,0,0.1); }
+        .card h2 { color: #202124; font-size: 18px; margin-bottom: 15px; }
+        
+        .form-group { margin-bottom: 15px; }
+        .form-group label { display: block; margin-bottom: 5px; color: #5f6368; font-size: 14px; }
+        select, input { padding: 10px; border: 1px solid #ddd; border-radius: 4px; font-size: 14px; }
+        select { min-width: 200px; }
+        
+        .btn { display: inline-block; padding: 10px 20px; background: #1a73e8; color: white; border: none; border-radius: 4px; cursor: pointer; font-size: 14px; }
+        .btn:hover { background: #1557b0; }
+        .btn:disabled { background: #ccc; cursor: not-allowed; }
+        
+        .summary { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 15px; margin-bottom: 20px; }
+        .summary-item { padding: 15px; background: #f8f9fa; border-radius: 4px; text-align: center; }
+        .summary-item label { display: block; color: #5f6368; font-size: 12px; }
+        .summary-item span { font-size: 24px; color: #202124; font-weight: bold; }
+        
+        table { width: 100%; border-collapse: collapse; margin-top: 20px; }
+        th, td { padding: 12px; text-align: left; border-bottom: 1px solid #eee; }
+        th { background: #f8f9fa; color: #5f6368; font-weight: 500; }
+        
+        .chart-container { position: relative; height: 400px; margin: 20px 0; }
+        
+        .loading { text-align: center; padding: 40px; color: #5f6368; }
+        .error { color: #c5221f; padding: 10px; background: #fce8e6; border-radius: 4px; margin-bottom: 15px; }
+        .success { color: #137333; padding: 10px; background: #e6f4ea; border-radius: 4px; margin-bottom: 15px; }
+    </style>
+</head>
+<body>
+    <header>
+        <div class="container">
+            <h1>⚡ 能源预测系统</h1>
+            <nav class="nav">
+                <a href="/">仪表盘</a>
+                <a href="/tenants">租户管理</a>
+                <a href="/import">导入数据</a>
+                <a href="/models">模型管理</a>
+                <a href="/predictions" class="active">预测</a>
+            </nav>
+        </div>
+    </header>
+    
+    <div class="container">
+        <div class="card">
+            <h2>新建预测</h2>
+            <div class="form-group">
+                <label>选择租户:</label>
+                <select id="tenantSelect">
+                    <option value="">-- 请选择租户 --</option>
+                    {% for tenant in tenants %}
+                    <option value="{{ tenant.id }}">{{ tenant.name }} ({{ tenant.id }})</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="form-group">
+                <label>预测时长:</label>
+                <select id="horizonSelect">
+                    <option value="24h">未来24小时</option>
+                    <option value="7d">未来7天（小时级）</option>
+                    <option value="7d_daily">未来7天（天级）</option>
+                </select>
+            </div>
+            <div class="form-group">
+                <label>选择模型:</label>
+                <select id="modelSelect">
+                    <option value="lightgbm">LightGBM (默认)</option>
+                    <option value="xgboost">XGBoost</option>
+                </select>
+            </div>
+            <button class="btn" onclick="runPrediction()" id="predictBtn">开始预测</button>
+            <div id="message"></div>
+        </div>
+        
+        <div class="card" id="resultCard" style="display: none;">
+            <h2>预测结果</h2>
+            <div id="resultContent"></div>
+            <div class="chart-container">
+                <canvas id="predictionChart"></canvas>
+            </div>
+        </div>
+    </div>
+    
+    <script>
+        let chart = null;
+        
+        async function runPrediction() {
+            const tenantId = document.getElementById('tenantSelect').value;
+            const horizon = document.getElementById('horizonSelect').value;
+            const modelType = document.getElementById('modelSelect').value;
+            const btn = document.getElementById('predictBtn');
+            const message = document.getElementById('message');
+            const resultCard = document.getElementById('resultCard');
+            const resultContent = document.getElementById('resultContent');
+            
+            if (!tenantId) {
+                message.innerHTML = '<div class="error">请选择租户</div>';
+                return;
+            }
+            
+            btn.disabled = true;
+            btn.textContent = '预测中...';
+            message.innerHTML = '';
+            resultCard.style.display = 'none';
+            
+            try {
+                const isDaily = horizon === '7d_daily';
+                const endpoint = isDaily ? '/api/v1/predict/7d/daily' : (horizon === '24h' ? '/api/v1/predict/24h' : '/api/v1/predict/7d');
+                const response = await fetch('http://localhost:8003' + endpoint, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ tenant_id: tenantId, model_type: modelType })
+                });
+                
+                if (!response.ok) {
+                    const err = await response.json();
+                    throw new Error(err.detail || '预测失败');
+                }
+                
+                const data = await response.json();
+                message.innerHTML = '<div class="success">预测成功！</div>';
+                
+                displayResults(data, isDaily);
+                resultCard.style.display = 'block';
+                
+            } catch (err) {
+                message.innerHTML = '<div class="error">错误: ' + err.message + '</div>';
+            } finally {
+                btn.disabled = false;
+                btn.textContent = '开始预测';
+            }
+        }
+        
+        function displayResults(data, isDaily) {
+            const predictions = data.predictions;
+            const unit = isDaily ? 'kWh (日总量)' : 'kW';
+            
+            const avgLoad = predictions.reduce((sum, p) => sum + p.predicted_load, 0) / predictions.length;
+            const maxLoad = Math.max(...predictions.map(p => p.predicted_load));
+            const minLoad = Math.min(...predictions.map(p => p.predicted_load));
+            
+            let html = `
+                <div class="summary">
+                    <div class="summary-item">
+                        <label>预测时长</label>
+                        <span>${isDaily ? '7天(天级)' : (data.horizon === '24h' ? '24小时' : '7天')}</span>
+                    </div>
+                    <div class="summary-item">
+                        <label>平均预测值</label>
+                        <span>${avgLoad.toFixed(2)} ${unit}</span>
+                    </div>
+                    <div class="summary-item">
+                        <label>最大预测值</label>
+                        <span>${maxLoad.toFixed(2)} ${unit}</span>
+                    </div>
+                    <div class="summary-item">
+                        <label>最小预测值</label>
+                        <span>${minLoad.toFixed(2)} ${unit}</span>
+                    </div>
+                </div>
+                
+                <table>
+                    <tr>
+                        <th>日期</th>
+                        <th>预测用电量 (${unit})</th>
+                        <th>置信区间</th>
+                    </tr>
+            `;
+            
+            predictions.forEach(p => {
+                const dateStr = isDaily
+                    ? p.target_date
+                    : new Date(p.target_date).toLocaleString('zh-CN');
+                html += `
+                    <tr>
+                        <td>${dateStr}</td>
+                        <td>${p.predicted_load.toFixed(2)}</td>
+                        <td>${p.confidence_lower.toFixed(2)} - ${p.confidence_upper.toFixed(2)}</td>
+                    </tr>
+                `;
+            });
+            
+            html += '</table>';
+            document.getElementById('resultContent').innerHTML = html;
+            
+            renderChart(predictions, isDaily, data.horizon);
+        }
+        
+        function renderChart(predictions, isDaily, horizon) {
+            const ctx = document.getElementById('predictionChart').getContext('2d');
+            
+            if (chart) {
+                chart.destroy();
+            }
+            
+            const labels = predictions.map(p => {
+                if (isDaily) {
+                    const d = new Date(p.target_date);
+                    return d.toLocaleString('zh-CN', { month: 'numeric', day: 'numeric' });
+                }
+                const date = new Date(p.target_date);
+                return horizon === '24h' 
+                    ? date.toLocaleString('zh-CN', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })
+                    : date.toLocaleString('zh-CN', { month: 'numeric', day: 'numeric' });
+            });
+            
+            const data = predictions.map(p => p.predicted_load);
+            const upper = predictions.map(p => p.confidence_upper);
+            const lower = predictions.map(p => p.confidence_lower);
+            const unit = isDaily ? 'kWh' : 'kW';
+            
+            chart = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: labels,
+                    datasets: [
+                        {
+                            label: '预测值 (' + unit + ')',
+                            data: data,
+                            borderColor: '#1a73e8',
+                            backgroundColor: 'rgba(26, 115, 232, 0.15)',
+                            fill: true,
+                            tension: 0.3,
+                            pointRadius: 5,
+                            pointBackgroundColor: '#1a73e8',
+                        },
+                        {
+                            label: '置信上限',
+                            data: upper,
+                            borderColor: '#34a853',
+                            borderDash: [5, 5],
+                            fill: false,
+                            pointRadius: 0,
+                            tension: 0.3,
+                        },
+                        {
+                            label: '置信下限',
+                            data: lower,
+                            borderColor: '#ea4335',
+                            borderDash: [5, 5],
+                            fill: false,
+                            pointRadius: 0,
+                            tension: 0.3,
+                        },
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        title: {
+                            display: true,
+                            text: isDaily ? '未来7天每日能耗预测' : (horizon === '24h' ? '未来24小时能耗预测' : '未来7天能耗预测'),
+                            font: { size: 16 }
+                        },
+                        legend: { position: 'bottom' }
+                    },
+                    scales: {
+                        y: {
+                            beginAtZero: false,
+                            title: { display: true, text: unit }
+                        }
+                    }
+                }
+            });
+        }
+    </script>
+</body>
+</html>

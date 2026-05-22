@@ -1,0 +1,53 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: data-service
+  labels:
+    app: energy-forecast
+    component: data-service
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      component: data-service
+  template:
+    metadata:
+      labels:
+        component: data-service
+    spec:
+      containers:
+        - name: data-service
+          image: energy-forecast/data-service:latest
+          ports:
+            - containerPort: 8001
+          env:
+            - name: DATABASE_URL
+              valueFrom:
+                secretKeyRef:
+                  name: energy-secrets
+                  key: database-url
+            - name: INFLUXDB_URL
+              value: "http://influxdb-service:8086"
+            - name: INFLUXDB_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: energy-secrets
+                  key: influxdb-token
+          resources:
+            requests:
+              memory: "256Mi"
+              cpu: "250m"
+            limits:
+              memory: "512Mi"
+              cpu: "500m"
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: data-service
+spec:
+  selector:
+    component: data-service
+  ports:
+    - port: 8001
+      targetPort: 8001
