@@ -348,21 +348,28 @@ async def get_model_status(tenant_id: str, db=Depends(get_db)):
 
 
 @app.get("/api/v1/models")
-async def list_models(db=Depends(get_db)):
-    models = db.query(TenantModel).order_by(TenantModel.trained_at.desc()).all()
-    return [
-        {
-            "tenant_id": m.tenant_id,
-            "model_type": m.model_type,
-            "status": m.status,
-            "rmse": m.rmse,
-            "mae": m.mae,
-            "mape": m.mape,
-            "r2": m.r2,
-            "trained_at": m.trained_at.isoformat()
-        }
-        for m in models
-    ]
+async def list_models(limit: int = 50, offset: int = 0, db=Depends(get_db)):
+    query = db.query(TenantModel)
+    total = query.count()
+    models = query.order_by(TenantModel.trained_at.desc()).offset(offset).limit(limit).all()
+    return {
+        "total": total,
+        "offset": offset,
+        "limit": limit,
+        "records": [
+            {
+                "tenant_id": m.tenant_id,
+                "model_type": m.model_type,
+                "status": m.status,
+                "rmse": m.rmse,
+                "mae": m.mae,
+                "mape": m.mape,
+                "r2": m.r2,
+                "trained_at": m.trained_at.isoformat()
+            }
+            for m in models
+        ]
+    }
 
 
 @app.delete("/api/v1/models/{tenant_id}")

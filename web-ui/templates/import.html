@@ -1,92 +1,107 @@
-<!DOCTYPE html>
-<html lang="zh-CN">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>导入数据 - 能源预测系统</title>
-    <style>
-        * { margin: 0; padding: 0; box-sizing: border-box; }
-        body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background: #f5f7fa; }
-        .container { max-width: 800px; margin: 40px auto; padding: 20px; }
-        
-        header { background: #fff; padding: 20px; box-shadow: 0 2px 4px rgba(0,0,0,0.1); margin-bottom: 20px; }
-        header h1 { color: #1a73e8; font-size: 24px; }
-        header .nav { display: flex; gap: 15px; margin-top: 15px; }
-        header .nav a { text-decoration: none; color: #5f6368; padding: 8px 16px; border-radius: 4px; }
-        header .nav a:hover, header .nav a.active { background: #e8f0fe; color: #1a73e8; }
-        
-        .card { background: #fff; border-radius: 8px; padding: 30px; box-shadow: 0 1px 3px rgba(0,0,0,0.1); }
-        .card h2 { color: #202124; font-size: 20px; margin-bottom: 20px; }
-        
-        .form-group { margin-bottom: 20px; }
-        .form-group label { display: block; margin-bottom: 8px; color: #5f6368; font-weight: 500; }
-        .form-group select, .form-group input { width: 100%; padding: 12px; border: 1px solid #ddd; border-radius: 4px; font-size: 14px; }
-        
-        .file-upload { 
-            border: 2px dashed #ddd; 
-            padding: 40px; 
-            text-align: center; 
-            border-radius: 8px;
-            cursor: pointer;
-        }
-        .file-upload:hover { border-color: #1a73e8; }
-        
-        .btn { display: inline-block; padding: 12px 24px; background: #1a73e8; color: white; border: none; border-radius: 4px; cursor: pointer; font-size: 14px; }
-        .btn:hover { background: #1557b0; }
-        
-        .sample { background: #f8f9fa; padding: 15px; border-radius: 4px; margin-top: 20px; }
-        .sample h4 { color: #5f6368; margin-bottom: 10px; }
-        .sample pre { background: #fff; padding: 10px; border-radius: 4px; overflow-x: auto; font-size: 12px; }
-        
-        .result { margin-top: 20px; padding: 15px; border-radius: 4px; }
-        .result.success { background: #e6f4ea; color: #137333; }
-        .result.error { background: #fce8e6; color: #c5221f; }
-        
-        .back { display: block; margin-top: 15px; color: #5f6368; text-decoration: none; }
-        
-        .import-methods { margin-bottom: 20px; }
-        .method-tabs { display: flex; gap: 10px; margin-bottom: 20px; border-bottom: 1px solid #eee; }
-        .tab-btn { 
-            background: none; 
-            border: none; 
-            padding: 12px 20px; 
-            cursor: pointer; 
-            font-size: 14px; 
-            color: #5f6368;
-            border-bottom: 2px solid transparent;
-        }
-        .tab-btn:hover { color: #1a73e8; }
-        .tab-btn.active { color: #1a73e8; border-bottom-color: #1a73e8; }
-        .method-form { padding: 20px; background: #f8f9fa; border-radius: 8px; }
-    </style>
-</head>
-<body>
-    <header>
-        <div class="container" style="margin: 0 auto; padding: 0 20px;">
-            <h1>⚡ 能源预测系统</h1>
-            <nav class="nav">
-                <a href="/">仪表盘</a>
-                <a href="/tenants">租户管理</a>
-                <a href="/import" class="active">导入数据</a>
-                <a href="/models">模型管理</a>
-                <a href="/predictions">预测记录</a>
-            </nav>
+{% extends "base.html" %}
+{% block title %}导入数据 - 能源预测系统{% endblock %}
+{% block nav_import %}class="active"{% endblock %}
+{% block extra_style %}
+.form-group { margin-bottom: 20px; }
+.form-group label { display: block; margin-bottom: 8px; color: #5f6368; font-weight: 500; }
+.form-group select, .form-group input { width: 100%; padding: 12px; border: 1px solid #ddd; border-radius: 4px; font-size: 14px; }
+.file-upload { 
+    border: 2px dashed #ddd; 
+    padding: 40px; 
+    text-align: center; 
+    border-radius: 8px;
+    cursor: pointer;
+}
+.file-upload:hover { border-color: #1a73e8; }
+.sample { background: #f8f9fa; padding: 15px; border-radius: 4px; margin-top: 20px; }
+.sample h4 { color: #5f6368; margin-bottom: 10px; }
+.sample pre { background: #fff; padding: 10px; border-radius: 4px; overflow-x: auto; font-size: 12px; }
+.result { margin-top: 20px; padding: 15px; border-radius: 4px; }
+.result.success { background: #e6f4ea; color: #137333; }
+.result.error { background: #fce8e6; color: #c5221f; }
+.import-methods { margin-bottom: 20px; }
+.method-tabs { display: flex; gap: 10px; margin-bottom: 20px; border-bottom: 1px solid #eee; }
+.tab-btn { 
+    background: none; 
+    border: none; 
+    padding: 12px 20px; 
+    cursor: pointer; 
+    font-size: 14px; 
+    color: #5f6368;
+    border-bottom: 2px solid transparent;
+}
+.tab-btn:hover { color: #1a73e8; }
+.tab-btn.active { color: #1a73e8; border-bottom-color: #1a73e8; }
+.method-form { padding: 20px; background: #f8f9fa; border-radius: 8px; }
+.back-link { display: block; margin-top: 15px; }
+{% endblock %}
+{% block content %}
+<div class="card" style="max-width:800px;margin:40px auto;">
+    <h2>📥 导入用电数据</h2>
+    
+    <div class="import-methods">
+        <div class="method-tabs">
+            <button class="tab-btn active" onclick="showMethod('csv')">📄 小时级 CSV</button>
+            <button class="tab-btn" onclick="showMethod('oracle')">🔄 小时级 Oracle</button>
+            <button class="tab-btn" onclick="showMethod('daily')">📅 每日数据导入</button>
         </div>
-    </header>
-    <div class="container">
-        <div class="card">
-            <h2>📥 导入用电数据</h2>
-            
-            <div class="import-methods">
-                <div class="method-tabs">
-                    <button class="tab-btn active" onclick="showMethod('csv')">📄 小时级 CSV</button>
-                    <button class="tab-btn" onclick="showMethod('oracle')">🔄 小时级 Oracle</button>
-                    <button class="tab-btn" onclick="showMethod('daily')">📅 每日数据导入</button>
+        
+        <div id="csv-form" class="method-form">
+            <form id="importForm">
+                <div class="form-group">
+                    <label>选择租户</label>
+                    <select name="tenant_id" required>
+                        <option value="">-- 请选择租户 --</option>
+                        {% for tenant in tenants %}
+                        <option value="{{ tenant.id }}">{{ tenant.name }} ({{ tenant.id }})</option>
+                        {% endfor %}
+                    </select>
                 </div>
                 
-                <!-- CSV 导入表单 -->
-                <div id="csv-form" class="method-form">
-                    <form id="importForm">
+                <div class="form-group">
+                    <label>上传 CSV 文件</label>
+                    <div class="file-upload" onclick="document.getElementById('file').click()">
+                        <input type="file" id="file" name="file" accept=".csv" style="display:none" onchange="handleFile(this)">
+                        <p style="color: #5f6368;">点击选择 CSV 文件</p>
+                        <p id="filename" style="color: #1a73e8; margin-top: 10px;"></p>
+                    </div>
+                </div>
+                
+                <button type="submit" class="btn">开始导入</button>
+            </form>
+        </div>
+        
+        <div id="oracle-form" class="method-form" style="display:none;">
+            <form id="oracleSyncForm">
+                <div class="form-group">
+                    <label>选择租户</label>
+                    <select name="tenant_id" required>
+                        <option value="">-- 请选择租户 --</option>
+                        {% for tenant in tenants %}
+                        <option value="{{ tenant.id }}">{{ tenant.name }} ({{ tenant.id }})</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                
+                <div class="form-group">
+                    <label>查询时间范围 (小时)</label>
+                    <input type="number" name="hours" value="168" min="1" max="26304" required>
+                    <p style="color:#5f6368;font-size:12px;margin-top:5px;">默认 168 小时 (7天)，最大 26304 小时 (3年)</p>
+                </div>
+                
+                <button type="submit" class="btn">从 Oracle 同步</button>
+            </form>
+        </div>
+        
+        <div id="daily-form" class="method-form" style="display:none;">
+            <div class="import-methods" style="margin-bottom:0;">
+                <div class="method-tabs" style="margin-bottom:15px;">
+                    <button class="tab-btn active" onclick="showDailyMethod('csv')">📄 CSV 导入</button>
+                    <button class="tab-btn" onclick="showDailyMethod('oracle')">🔄 Oracle 同步</button>
+                </div>
+
+                <div id="daily-csv">
+                    <form id="dailyCsvForm">
                         <div class="form-group">
                             <label>选择租户</label>
                             <select name="tenant_id" required>
@@ -96,23 +111,20 @@
                                 {% endfor %}
                             </select>
                         </div>
-                        
                         <div class="form-group">
-                            <label>上传 CSV 文件</label>
-                            <div class="file-upload" onclick="document.getElementById('file').click()">
-                                <input type="file" id="file" name="file" accept=".csv" style="display:none" onchange="handleFile(this)">
+                            <label>上传每日 CSV 文件</label>
+                            <div class="file-upload" onclick="document.getElementById('dailyFile').click()">
+                                <input type="file" id="dailyFile" name="file" accept=".csv" style="display:none" onchange="handleDailyFile(this)">
                                 <p style="color: #5f6368;">点击选择 CSV 文件</p>
-                                <p id="filename" style="color: #1a73e8; margin-top: 10px;"></p>
+                                <p id="dailyFilename" style="color: #1a73e8; margin-top: 10px;"></p>
                             </div>
                         </div>
-                        
                         <button type="submit" class="btn">开始导入</button>
                     </form>
                 </div>
-                
-                <!-- Oracle 同步表单 -->
-                <div id="oracle-form" class="method-form" style="display:none;">
-                    <form id="oracleSyncForm">
+
+                <div id="daily-oracle" style="display:none;">
+                    <form id="dailyOracleForm">
                         <div class="form-group">
                             <label>选择租户</label>
                             <select name="tenant_id" required>
@@ -122,407 +134,376 @@
                                 {% endfor %}
                             </select>
                         </div>
-                        
                         <div class="form-group">
-                            <label>查询时间范围 (小时)</label>
-                            <input type="number" name="hours" value="168" min="1" max="26304" required>
-                            <p style="color:#5f6368;font-size:12px;margin-top:5px;">默认 168 小时 (7天)，最大 26304 小时 (3年)</p>
+                            <label>查询天数</label>
+                            <input type="number" name="days" value="365" min="1" max="1095" required>
+                            <p style="color:#5f6368;font-size:12px;margin-top:5px;">默认 365 天 (1年)，最大 1095 天 (3年)</p>
                         </div>
-                        
-                        <button type="submit" class="btn">从 Oracle 同步</button>
+                        <button type="submit" class="btn">从 Oracle 同步每日数据</button>
                     </form>
                 </div>
-                
-                <!-- 每日数据导入表单 -->
-                <div id="daily-form" class="method-form" style="display:none;">
-                    <div class="import-methods" style="margin-bottom:0;">
-                        <div class="method-tabs" style="margin-bottom:15px;">
-                            <button class="tab-btn active" onclick="showDailyMethod('csv')">📄 CSV 导入</button>
-                            <button class="tab-btn" onclick="showDailyMethod('oracle')">🔄 Oracle 同步</button>
-                        </div>
-
-                        <div id="daily-csv">
-                            <form id="dailyCsvForm">
-                                <div class="form-group">
-                                    <label>选择租户</label>
-                                    <select name="tenant_id" required>
-                                        <option value="">-- 请选择租户 --</option>
-                                        {% for tenant in tenants %}
-                                        <option value="{{ tenant.id }}">{{ tenant.name }} ({{ tenant.id }})</option>
-                                        {% endfor %}
-                                    </select>
-                                </div>
-                                <div class="form-group">
-                                    <label>上传每日 CSV 文件</label>
-                                    <div class="file-upload" onclick="document.getElementById('dailyFile').click()">
-                                        <input type="file" id="dailyFile" name="file" accept=".csv" style="display:none" onchange="handleDailyFile(this)">
-                                        <p style="color: #5f6368;">点击选择 CSV 文件</p>
-                                        <p id="dailyFilename" style="color: #1a73e8; margin-top: 10px;"></p>
-                                    </div>
-                                </div>
-                                <button type="submit" class="btn">开始导入</button>
-                            </form>
-                        </div>
-
-                        <div id="daily-oracle" style="display:none;">
-                            <form id="dailyOracleForm">
-                                <div class="form-group">
-                                    <label>选择租户</label>
-                                    <select name="tenant_id" required>
-                                        <option value="">-- 请选择租户 --</option>
-                                        {% for tenant in tenants %}
-                                        <option value="{{ tenant.id }}">{{ tenant.name }} ({{ tenant.id }})</option>
-                                        {% endfor %}
-                                    </select>
-                                </div>
-                                <div class="form-group">
-                                    <label>查询天数</label>
-                                    <input type="number" name="days" value="365" min="1" max="1095" required>
-                                    <p style="color:#5f6368;font-size:12px;margin-top:5px;">默认 365 天 (1年)，最大 1095 天 (3年)</p>
-                                </div>
-                                <button type="submit" class="btn">从 Oracle 同步每日数据</button>
-                            </form>
-                        </div>
-                    </div>
-                </div>
             </div>
-            
-            <div id="result"></div>
-            
-            <div class="sample">
-                <h4>小时级 CSV 格式（必需字段: TIMESTAMP, LOAD_KW）</h4>
-                <pre>"TIMESTAMP","LOAD_KW","TEMPERATURE","HUMIDITY","IS_HOLIDAY"
-"2026-04-15 13:00:00","63","22","44","0"
-"2026-04-15 14:00:00","48","23","44","0"</pre>
-                <p style="margin-top:10px;color:#5f6368;font-size:13px;">
-                    可选字段: TEMPERATURE, HUMIDITY, IS_HOLIDAY
-                </p>
-            </div>
-            <div class="sample">
-                <h4>每日 CSV 格式（必需字段: DATE, LOAD_KWH）</h4>
-                <pre>"DATE","LOAD_KWH","QIWEN_H","QIWEN_L","XIANGDUSHIDU","IS_HOLIDAY","IS_OVERDAY","FENGXIANG","WEATHER"
-"2026-01-01","1250.5","22","0","44","0","0","北风","晴"
-"2026-01-02","1350.2","23","5","45","1","0","东风","多云"</pre>
-                <p style="margin-top:10px;color:#5f6368;font-size:13px;">
-                    可选字段: QIWEN_H, QIWEN_L, XIANGDUSHIDU, IS_HOLIDAY, IS_OVERDAY, FENGXIANG, WEATHER
-                </p>
-            </div>
-            
-            <a href="/" class="back">← 返回首页</a>
         </div>
     </div>
     
-    <script>
-        let csvData = [];
-        let dailyCsvData = [];
-        let currentMethod = 'csv';
-        
-        function showMethod(method) {
-            currentMethod = method;
-            document.querySelectorAll('.import-methods > .method-tabs > .tab-btn').forEach(btn => btn.classList.remove('active'));
-            event.target.classList.add('active');
-            document.getElementById('csv-form').style.display = method === 'csv' ? 'block' : 'none';
-            document.getElementById('oracle-form').style.display = method === 'oracle' ? 'block' : 'none';
-            document.getElementById('daily-form').style.display = method === 'daily' ? 'block' : 'none';
-            document.getElementById('result').innerHTML = '';
-        }
-        
-        let dailySubMethod = 'csv';
-        function showDailyMethod(method) {
-            dailySubMethod = method;
-            document.querySelectorAll('#daily-form .tab-btn').forEach(btn => btn.classList.remove('active'));
-            event.target.classList.add('active');
-            document.getElementById('daily-csv').style.display = method === 'csv' ? 'block' : 'none';
-            document.getElementById('daily-oracle').style.display = method === 'oracle' ? 'block' : 'none';
-            document.getElementById('result').innerHTML = '';
-        }
-        
-        function parseDate(str) {
-            str = str.trim().replace(/"/g, '');
-            str = str.replace(/\//g, '-');
-            if (str.match(/^\d{4}-\d{1,2}-\d{1,2} \d{1,2}:\d{2}$/)) {
-                str = str + ':00';
-            }
-            return str;
-        }
-        
-        function parseCSVLine(line) {
-            const result = [];
-            let current = '';
-            let inQuotes = false;
-            
-            for (let i = 0; i < line.length; i++) {
-                const char = line[i];
-                if (char === '"') {
-                    inQuotes = !inQuotes;
-                } else if (char === ',' && !inQuotes) {
-                    result.push(current.trim());
-                    current = '';
-                } else {
-                    current += char;
-                }
-            }
-            result.push(current.trim());
-            return result;
-        }
-        
-        function handleFile(input) {
-            const file = input.files[0];
-            if (!file) return;
-            
-            document.getElementById('filename').textContent = file.name;
-            
-            const reader = new FileReader();
-            reader.onload = function(e) {
-                const text = e.target.result;
-                const lines = text.split('\n').filter(l => l.trim());
-                
-                const headers = parseCSVLine(lines[0]).map(h => h.toLowerCase().replace(/"/g, ''));
-                
-                if (!headers.includes('timestamp') || !headers.includes('load_kw')) {
-                    document.getElementById('result').innerHTML = 
-                        '<div class="result error">CSV必须包含 timestamp 和 load_kw 列</div>';
-                    return;
-                }
-                
-                csvData = [];
-                for (let i = 1; i < lines.length; i++) {
-                    const values = parseCSVLine(lines[i]);
-                    if (values.length < 2) continue;
-                    
-                    const row = {};
-                    headers.forEach((h, idx) => {
-                        let val = values[idx] || '';
-                        val = val.replace(/"/g, '');
-                        row[h] = val;
-                    });
-                    
-                    if (row.timestamp) {
-                        row.timestamp = parseDate(row.timestamp);
-                    }
-                    
-                    csvData.push(row);
-                }
-                
-                document.getElementById('result').innerHTML = 
-                    '<div class="result success">已读取 ' + csvData.length + ' 条小时级数据</div>';
-            };
-            reader.readAsText(file);
-        }
-        
-        function handleDailyFile(input) {
-            const file = input.files[0];
-            if (!file) return;
-            
-            document.getElementById('dailyFilename').textContent = file.name;
-            
-            const reader = new FileReader();
-            reader.onload = function(e) {
-                const text = e.target.result;
-                const lines = text.split('\n').filter(l => l.trim());
-                
-                const headers = parseCSVLine(lines[0]).map(h => h.toLowerCase().replace(/"/g, ''));
-                
-                if (!headers.includes('date') || !headers.includes('load_kwh')) {
-                    document.getElementById('result').innerHTML = 
-                        '<div class="result error">每日CSV必须包含 date 和 load_kwh 列</div>';
-                    return;
-                }
-                
-                dailyCsvData = [];
-                for (let i = 1; i < lines.length; i++) {
-                    const values = parseCSVLine(lines[i]);
-                    if (values.length < 2) continue;
-                    
-                    const row = {};
-                    headers.forEach((h, idx) => {
-                        let val = values[idx] || '';
-                        val = val.replace(/"/g, '');
-                        row[h] = val;
-                    });
-                    dailyCsvData.push(row);
-                }
-                
-                document.getElementById('result').innerHTML = 
-                    '<div class="result success">已读取 ' + dailyCsvData.length + ' 条每日数据</div>';
-            };
-            reader.readAsText(file);
-        }
-        
-        document.getElementById('importForm').onsubmit = async (e) => {
-            e.preventDefault();
-            
-            const tenant_id = document.querySelector('#csv-form select[name="tenant_id"]').value;
-            if (!tenant_id) {
-                alert('请选择租户');
-                return;
-            }
-            
-            if (csvData.length === 0) {
-                alert('请上传 CSV 文件');
-                return;
-            }
-            
-            const data = csvData.map(row => ({
-                tenant_id: tenant_id,
-                timestamp: row.timestamp,
-                load_kw: parseFloat(row.load_kw) || 0,
-                temperature: row.temperature ? parseFloat(row.temperature) : null,
-                humidity: row.humidity ? parseFloat(row.humidity) : null,
-                is_holiday: row.is_holiday === '1'
-            }));
-            
-            try {
-                const res = await fetch('/api/import/electricity', {
-                    method: 'POST',
-                    headers: {'Content-Type': 'application/json'},
-                    body: JSON.stringify(data)
-                });
-                
-                if (res.ok) {
-                    const result = await res.json();
-                    document.getElementById('result').innerHTML = 
-                        '<div class="result success">✓ 导入成功! 共 ' + result.records + ' 条记录</div>';
-                } else {
-                    document.getElementById('result').innerHTML = 
-                        '<div class="result error">✗ 导入失败: ' + res.status + '</div>';
-                }
-            } catch(err) {
-                document.getElementById('result').innerHTML = 
-                    '<div class="result error">✗ 错误: ' + err + '</div>';
-            }
-        };
-        
-        document.getElementById('oracleSyncForm').onsubmit = async (e) => {
-            e.preventDefault();
-            
-            const tenant_id = document.querySelector('#oracle-form select[name="tenant_id"]').value;
-            const hours = document.querySelector('#oracle-form input[name="hours"]').value;
-            
-            if (!tenant_id) {
-                alert('请选择租户');
-                return;
-            }
-            
-            document.getElementById('result').innerHTML = '<div class="result" style="background:#e8f0fe;color:#1a73e8;">正在从 Oracle 同步小时级数据，请稍候...</div>';
-            
-            try {
-                const res = await fetch('/api/import/oracle', {
-                    method: 'POST',
-                    headers: {'Content-Type': 'application/json'},
-                    body: JSON.stringify({ tenant_id, hours: parseInt(hours) })
-                });
-                
-                const result = await res.json();
-                
-                if (result.status === 'success') {
-                    document.getElementById('result').innerHTML = 
-                        '<div class="result success">✓ Oracle 同步成功! 共 ' + result.records + ' 条记录已导入</div>';
-                } else if (result.status === 'no_data') {
-                    document.getElementById('result').innerHTML = 
-                        '<div class="result error">Oracle 中没有找到该租户的数据</div>';
-                } else if (result.status === 'failed') {
-                    document.getElementById('result').innerHTML = 
-                        '<div class="result error">✗ 同步失败: ' + (result.message || '未知错误') + '</div>';
-                } else {
-                    document.getElementById('result').innerHTML = 
-                        '<div class="result error">✗ 错误: ' + (result.message || result.status) + '</div>';
-                }
-            } catch(err) {
-                document.getElementById('result').innerHTML = 
-                    '<div class="result error">✗ 错误: ' + err + '</div>';
-            }
-        };
+    <div id="result"></div>
+    
+    <div class="sample">
+        <h4>小时级 CSV 格式（必需字段: TIMESTAMP, LOAD_KW）</h4>
+        <pre>"TIMESTAMP","LOAD_KW","TEMPERATURE","HUMIDITY","IS_HOLIDAY"
+"2026-04-15 13:00:00","63","22","44","0"
+"2026-04-15 14:00:00","48","23","44","0"</pre>
+        <p style="margin-top:10px;color:#5f6368;font-size:13px;">
+            可选字段: TEMPERATURE, HUMIDITY, IS_HOLIDAY
+        </p>
+    </div>
+    <div class="sample">
+        <h4>每日 CSV 格式（必需字段: DATE, LOAD_KWH）</h4>
+        <pre>"DATE","LOAD_KWH","QIWEN_H","QIWEN_L","XIANGDUSHIDU","IS_HOLIDAY","IS_OVERDAY","FENGXIANG","WEATHER"
+"2026-01-01","1250.5","22","0","44","0","0","北风","晴"
+"2026-01-02","1350.2","23","5","45","1","0","东风","多云"</pre>
+        <p style="margin-top:10px;color:#5f6368;font-size:13px;">
+            可选字段: QIWEN_H, QIWEN_L, XIANGDUSHIDU, IS_HOLIDAY, IS_OVERDAY, FENGXIANG, WEATHER
+        </p>
+    </div>
+    
+    <a href="/" class="back-link">← 返回首页</a>
+</div>
 
-        document.getElementById('dailyCsvForm').onsubmit = async (e) => {
-            e.preventDefault();
-            
-            const tenant_id = document.querySelector('#daily-csv select[name="tenant_id"]').value;
-            if (!tenant_id) {
-                alert('请选择租户');
-                return;
+<script>
+    let csvData = [];
+    let dailyCsvData = [];
+    let currentMethod = 'csv';
+    
+    function showMethod(method) {
+        currentMethod = method;
+        document.querySelectorAll('.import-methods > .method-tabs > .tab-btn').forEach(btn => btn.classList.remove('active'));
+        event.target.classList.add('active');
+        document.getElementById('csv-form').style.display = method === 'csv' ? 'block' : 'none';
+        document.getElementById('oracle-form').style.display = method === 'oracle' ? 'block' : 'none';
+        document.getElementById('daily-form').style.display = method === 'daily' ? 'block' : 'none';
+        document.getElementById('result').innerHTML = '';
+    }
+    
+    let dailySubMethod = 'csv';
+    function showDailyMethod(method) {
+        dailySubMethod = method;
+        document.querySelectorAll('#daily-form .tab-btn').forEach(btn => btn.classList.remove('active'));
+        event.target.classList.add('active');
+        document.getElementById('daily-csv').style.display = method === 'csv' ? 'block' : 'none';
+        document.getElementById('daily-oracle').style.display = method === 'oracle' ? 'block' : 'none';
+        document.getElementById('result').innerHTML = '';
+    }
+    
+    function parseDate(str) {
+        str = str.trim().replace(/"/g, '');
+        str = str.replace(/\//g, '-');
+        if (str.match(/^\d{4}-\d{1,2}-\d{1,2} \d{1,2}:\d{2}$/)) {
+            str = str + ':00';
+        }
+        return str;
+    }
+    
+    function parseCSVLine(line) {
+        const result = [];
+        let current = '';
+        let inQuotes = false;
+        
+        for (let i = 0; i < line.length; i++) {
+            const char = line[i];
+            if (char === '"') {
+                inQuotes = !inQuotes;
+            } else if (char === ',' && !inQuotes) {
+                result.push(current.trim());
+                current = '';
+            } else {
+                current += char;
             }
-            if (dailyCsvData.length === 0) {
-                alert('请上传每日 CSV 文件');
-                return;
-            }
+        }
+        result.push(current.trim());
+        return result;
+    }
+    
+    function handleFile(input) {
+        const file = input.files[0];
+        if (!file) return;
+        
+        document.getElementById('filename').textContent = file.name;
+        
+        const reader = new FileReader();
+        reader.onload = function(e) {
+            const text = e.target.result;
+            const lines = text.split('\n').filter(l => l.trim());
             
-            const data = dailyCsvData.map(row => ({
-                tenant_id: tenant_id,
-                date: row.date,
-                load_kwh: parseFloat(row.load_kwh) || 0,
-                avg_temperature: row.temperature ? parseFloat(row.temperature) : null,
-                avg_humidity: row.humidity ? parseFloat(row.humidity) : null,
-                is_holiday: row.is_holiday === '1',
-                is_overday: row.is_overday === '1',
-                qiwen_h: row.qiwen_h ? parseFloat(row.qiwen_h) : null,
-                qiwen_l: row.qiwen_l ? parseFloat(row.qiwen_l) : null,
-                xiangdushidu: row.xiangdushidu ? parseFloat(row.xiangdushidu) : null,
-                fengxiang: row.fengxiang || null,
-                weather: row.weather || null,
-            }));
+            const headers = parseCSVLine(lines[0]).map(h => h.toLowerCase().replace(/"/g, ''));
             
-            try {
-                const res = await fetch('/api/import/daily', {
-                    method: 'POST',
-                    headers: {'Content-Type': 'application/json'},
-                    body: JSON.stringify(data)
-                });
-                
-                if (res.ok) {
-                    const result = await res.json();
-                    document.getElementById('result').innerHTML = 
-                        '<div class="result success">✓ 每日数据导入成功! 共 ' + result.records + ' 条记录</div>';
-                } else {
-                    document.getElementById('result').innerHTML = 
-                        '<div class="result error">✗ 导入失败: ' + res.status + '</div>';
-                }
-            } catch(err) {
+            if (!headers.includes('timestamp') || !headers.includes('load_kw')) {
                 document.getElementById('result').innerHTML = 
-                    '<div class="result error">✗ 错误: ' + err + '</div>';
-            }
-        };
-
-        document.getElementById('dailyOracleForm').onsubmit = async (e) => {
-            e.preventDefault();
-            
-            const tenant_id = document.querySelector('#daily-oracle select[name="tenant_id"]').value;
-            const days = document.querySelector('#daily-oracle input[name="days"]').value;
-            
-            if (!tenant_id) {
-                alert('请选择租户');
+                    '<div class="result error">CSV必须包含 timestamp 和 load_kw 列</div>';
                 return;
             }
             
-            document.getElementById('result').innerHTML = '<div class="result" style="background:#e8f0fe;color:#1a73e8;">正在从 Oracle 同步每日数据，请稍候...</div>';
-            
-            try {
-                const res = await fetch('/api/import/oracle/daily', {
-                    method: 'POST',
-                    headers: {'Content-Type': 'application/json'},
-                    body: JSON.stringify({ tenant_id, days: parseInt(days) })
+            csvData = [];
+            for (let i = 1; i < lines.length; i++) {
+                const values = parseCSVLine(lines[i]);
+                if (values.length < 2) continue;
+                
+                const row = {};
+                headers.forEach((h, idx) => {
+                    let val = values[idx] || '';
+                    val = val.replace(/"/g, '');
+                    row[h] = val;
                 });
                 
+                if (row.timestamp) {
+                    row.timestamp = parseDate(row.timestamp);
+                }
+                
+                csvData.push(row);
+            }
+            
+            document.getElementById('result').innerHTML = 
+                '<div class="result success">已读取 ' + csvData.length + ' 条小时级数据</div>';
+        };
+        reader.readAsText(file);
+    }
+    
+    function handleDailyFile(input) {
+        const file = input.files[0];
+        if (!file) return;
+        
+        document.getElementById('dailyFilename').textContent = file.name;
+        
+        const reader = new FileReader();
+        reader.onload = function(e) {
+            const text = e.target.result;
+            const lines = text.split('\n').filter(l => l.trim());
+            
+            const headers = parseCSVLine(lines[0]).map(h => h.toLowerCase().replace(/"/g, ''));
+            
+            if (!headers.includes('date') || !headers.includes('load_kwh')) {
+                document.getElementById('result').innerHTML = 
+                    '<div class="result error">每日CSV必须包含 date 和 load_kwh 列</div>';
+                return;
+            }
+            
+            dailyCsvData = [];
+            for (let i = 1; i < lines.length; i++) {
+                const values = parseCSVLine(lines[i]);
+                if (values.length < 2) continue;
+                
+                const row = {};
+                headers.forEach((h, idx) => {
+                    let val = values[idx] || '';
+                    val = val.replace(/"/g, '');
+                    row[h] = val;
+                });
+                dailyCsvData.push(row);
+            }
+            
+            document.getElementById('result').innerHTML = 
+                '<div class="result success">已读取 ' + dailyCsvData.length + ' 条每日数据</div>';
+        };
+        reader.readAsText(file);
+    }
+    
+    document.getElementById('importForm').onsubmit = async (e) => {
+        e.preventDefault();
+        
+        const tenant_id = document.querySelector('#csv-form select[name="tenant_id"]').value;
+        if (!tenant_id) {
+            alert('请选择租户');
+            return;
+        }
+        
+        if (csvData.length === 0) {
+            alert('请上传 CSV 文件');
+            return;
+        }
+        
+        const data = csvData.map(row => ({
+            tenant_id: tenant_id,
+            timestamp: row.timestamp,
+            load_kw: parseFloat(row.load_kw) || 0,
+            temperature: row.temperature ? parseFloat(row.temperature) : null,
+            humidity: row.humidity ? parseFloat(row.humidity) : null,
+            is_holiday: row.is_holiday === '1'
+        }));
+        
+        const btn = e.target.querySelector('.btn');
+        btn.disabled = true;
+        btn.textContent = '导入中...';
+        
+        try {
+            const res = await fetch('/api/import/electricity', {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify(data)
+            });
+            
+            if (res.ok) {
                 const result = await res.json();
-                
-                if (result.status === 'success') {
-                    document.getElementById('result').innerHTML = 
-                        '<div class="result success">✓ 每日 Oracle 同步成功! 共 ' + result.records + ' 条记录已导入</div>';
-                } else if (result.status === 'no_data') {
-                    document.getElementById('result').innerHTML = 
-                        '<div class="result error">Oracle 中没有找到该租户的每日数据</div>';
-                } else if (result.status === 'failed') {
-                    document.getElementById('result').innerHTML = 
-                        '<div class="result error">✗ 同步失败: ' + (result.message || '未知错误') + '</div>';
-                } else {
-                    document.getElementById('result').innerHTML = 
-                        '<div class="result error">✗ 错误: ' + (result.message || result.status) + '</div>';
-                }
-            } catch(err) {
                 document.getElementById('result').innerHTML = 
-                    '<div class="result error">✗ 错误: ' + err + '</div>';
+                    '<div class="result success">✓ 导入成功! 共 ' + result.records + ' 条记录</div>';
+            } else {
+                document.getElementById('result').innerHTML = 
+                    '<div class="result error">✗ 导入失败: ' + res.status + '</div>';
             }
-        };
-    </script>
-</body>
-</html>
+        } catch(err) {
+            document.getElementById('result').innerHTML = 
+                '<div class="result error">✗ 错误: ' + err + '</div>';
+        } finally {
+            btn.disabled = false;
+            btn.textContent = '开始导入';
+        }
+    };
+    
+    document.getElementById('oracleSyncForm').onsubmit = async (e) => {
+        e.preventDefault();
+        
+        const tenant_id = document.querySelector('#oracle-form select[name="tenant_id"]').value;
+        const hours = document.querySelector('#oracle-form input[name="hours"]').value;
+        
+        if (!tenant_id) {
+            alert('请选择租户');
+            return;
+        }
+        
+        const btn = e.target.querySelector('.btn');
+        btn.disabled = true;
+        btn.textContent = '同步中...';
+        document.getElementById('result').innerHTML = '<div class="result" style="background:#e8f0fe;color:#1a73e8;">正在从 Oracle 同步小时级数据，请稍候...</div>';
+        
+        try {
+            const res = await fetch('/api/import/oracle', {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({ tenant_id, hours: parseInt(hours) })
+            });
+            
+            const result = await res.json();
+            
+            if (result.status === 'success') {
+                document.getElementById('result').innerHTML = 
+                    '<div class="result success">✓ Oracle 同步成功! 共 ' + result.records + ' 条记录已导入</div>';
+            } else if (result.status === 'no_data') {
+                document.getElementById('result').innerHTML = 
+                    '<div class="result error">Oracle 中没有找到该租户的数据</div>';
+            } else if (result.status === 'failed') {
+                document.getElementById('result').innerHTML = 
+                    '<div class="result error">✗ 同步失败: ' + (result.message || '未知错误') + '</div>';
+            } else {
+                document.getElementById('result').innerHTML = 
+                    '<div class="result error">✗ 错误: ' + (result.message || result.status) + '</div>';
+            }
+        } catch(err) {
+            document.getElementById('result').innerHTML = 
+                '<div class="result error">✗ 错误: ' + err + '</div>';
+        } finally {
+            btn.disabled = false;
+            btn.textContent = '从 Oracle 同步';
+        }
+    };
+
+    document.getElementById('dailyCsvForm').onsubmit = async (e) => {
+        e.preventDefault();
+        
+        const tenant_id = document.querySelector('#daily-csv select[name="tenant_id"]').value;
+        if (!tenant_id) {
+            alert('请选择租户');
+            return;
+        }
+        if (dailyCsvData.length === 0) {
+            alert('请上传每日 CSV 文件');
+            return;
+        }
+        
+        const data = dailyCsvData.map(row => ({
+            tenant_id: tenant_id,
+            date: row.date,
+            load_kwh: parseFloat(row.load_kwh) || 0,
+            is_holiday: row.is_holiday === '1',
+            is_overday: row.is_overday === '1',
+            qiwen_h: row.qiwen_h ? parseFloat(row.qiwen_h) : null,
+            qiwen_l: row.qiwen_l ? parseFloat(row.qiwen_l) : null,
+            xiangdushidu: row.xiangdushidu ? parseFloat(row.xiangdushidu) : null,
+            fengxiang: row.fengxiang || null,
+            weather: row.weather || null,
+        }));
+        
+        const btn = e.target.querySelector('.btn');
+        btn.disabled = true;
+        btn.textContent = '导入中...';
+        
+        try {
+            const res = await fetch('/api/import/daily', {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify(data)
+            });
+            
+            if (res.ok) {
+                const result = await res.json();
+                document.getElementById('result').innerHTML = 
+                    '<div class="result success">✓ 每日数据导入成功! 共 ' + result.records + ' 条记录</div>';
+            } else {
+                document.getElementById('result').innerHTML = 
+                    '<div class="result error">✗ 导入失败: ' + res.status + '</div>';
+            }
+        } catch(err) {
+            document.getElementById('result').innerHTML = 
+                '<div class="result error">✗ 错误: ' + err + '</div>';
+        } finally {
+            btn.disabled = false;
+            btn.textContent = '开始导入';
+        }
+    };
+
+    document.getElementById('dailyOracleForm').onsubmit = async (e) => {
+        e.preventDefault();
+        
+        const tenant_id = document.querySelector('#daily-oracle select[name="tenant_id"]').value;
+        const days = document.querySelector('#daily-oracle input[name="days"]').value;
+        
+        if (!tenant_id) {
+            alert('请选择租户');
+            return;
+        }
+        
+        const btn = e.target.querySelector('.btn');
+        btn.disabled = true;
+        btn.textContent = '同步中...';
+        document.getElementById('result').innerHTML = '<div class="result" style="background:#e8f0fe;color:#1a73e8;">正在从 Oracle 同步每日数据，请稍候...</div>';
+        
+        try {
+            const res = await fetch('/api/import/oracle/daily', {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({ tenant_id, days: parseInt(days) })
+            });
+            
+            const result = await res.json();
+            
+            if (result.status === 'success') {
+                document.getElementById('result').innerHTML = 
+                    '<div class="result success">✓ 每日 Oracle 同步成功! 共 ' + result.records + ' 条记录已导入</div>';
+            } else if (result.status === 'no_data') {
+                document.getElementById('result').innerHTML = 
+                    '<div class="result error">Oracle 中没有找到该租户的每日数据</div>';
+            } else if (result.status === 'failed') {
+                document.getElementById('result').innerHTML = 
+                    '<div class="result error">✗ 同步失败: ' + (result.message || '未知错误') + '</div>';
+            } else {
+                document.getElementById('result').innerHTML = 
+                    '<div class="result error">✗ 错误: ' + (result.message || result.status) + '</div>';
+            }
+        } catch(err) {
+            document.getElementById('result').innerHTML = 
+                '<div class="result error">✗ 错误: ' + err + '</div>';
+        } finally {
+            btn.disabled = false;
+            btn.textContent = '从 Oracle 同步每日数据';
+        }
+    };
+</script>
+{% endblock %}

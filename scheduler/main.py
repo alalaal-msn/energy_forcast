@@ -29,6 +29,26 @@ MODEL_TYPE_MAP = {
 
 
 TRAIN_SERVICE_URL = os.getenv("TRAIN_SERVICE_URL", "http://train-service:8002")
+PREDICT_SERVICE_URL = os.getenv("PREDICT_SERVICE_URL", "http://predict-service:8003")
+
+
+def log_task(tenant_id: str, task_type: str, status: str, message: str = None, started_at: datetime = None, completed_at: datetime = None, job_type: str = None):
+    try:
+        with httpx.Client(timeout=5.0) as client:
+            client.post(
+                f"{DATA_SERVICE_URL}/api/v1/task-logs",
+                json={
+                    "tenant_id": tenant_id,
+                    "task_type": task_type,
+                    "status": status,
+                    "message": message,
+                    "started_at": started_at.isoformat() if started_at else None,
+                    "completed_at": completed_at.isoformat() if completed_at else None,
+                    "job_type": job_type,
+                }
+            )
+    except Exception:
+        pass
 
 
 def check_model_ready(tenant_id: str, model_type: str) -> bool:
@@ -36,7 +56,8 @@ def check_model_ready(tenant_id: str, model_type: str) -> bool:
         with httpx.Client(timeout=10.0) as client:
             resp = client.get(f"{TRAIN_SERVICE_URL}/api/v1/models")
             if resp.status_code == 200:
-                models = resp.json()
+                data = resp.json()
+                models = data.get("records", []) if isinstance(data, dict) else data
                 for m in models:
                     if m.get("tenant_id") == tenant_id and m.get("model_type") == model_type and m.get("status") == "ready":
                         return True
@@ -67,6 +88,7 @@ def get_all_tenants() -> List[Tenant]:
 
 
 def sync_data(tenant_id: str, hours: int = 48) -> bool:
+    started_at = datetime.now()
     try:
         with httpx.Client(timeout=120.0) as client:
             response = client.post(
@@ -77,77 +99,99 @@ def sync_data(tenant_id: str, hours: int = 48) -> bool:
             if response.status_code == 200:
                 try:
                     result = response.json()
-                    return result.get("status") != "no_data" and result.get("records", 0) > 0
+                    ok = result.get("status") != "no_data" and result.get("records", 0) > 0
+                    log_task(tenant_id, "sync", "success" if ok else "skipped", f"同步{result.get('records', 0)}条", started_at, datetime.now(), "hourly")
+                    return ok
                 except Exception:
+                    log_task(tenant_id, "sync", "success", "同步完成", started_at, datetime.now(), "hourly")
                     return True
+            log_task(tenant_id, "sync", "failed", f"HTTP {response.status_code}", started_at, datetime.now(), "hourly")
     except Exception as e:
         logger.error(f"Failed to sync data for {tenant_id}: {e}")
+        log_task(tenant_id, "sync", "failed", str(e), started_at, datetime.now(), "hourly")
     return False
 
 
 def trigger_training(tenant_id: str, model_type: str = "lightgbm"):
+    started_at = datetime.now()
     try:
         with httpx.Client(timeout=60.0) as client:
             response = client.post(
-                "http://train-service:8002/api/v1/train",
+                f"{TRAIN_SERVICE_URL}/api/v1/train",
                 json={
                     "tenant_id": tenant_id,
                     "model_type": model_type,
                     "force_retrain": True
                 }
             )
+            ok = response.status_code == 200
             logger.info(f"Training triggered for {tenant_id}", status=response.status_code)
+            log_task(tenant_id, "train_hourly", "started" if ok else "failed", None, started_at, datetime.now(), "hourly")
     except Exception as e:
         logger.error(f"Failed to trigger training: {e}")
+        log_task(tenant_id, "train_hourly", "failed", str(e), started_at, datetime.now(), "hourly")
 
 
 def generate_prediction(tenant_id: str):
+    started_at = datetime.now()
     try:
         with httpx.Client(timeout=60.0) as client:
             response = client.post(
-                "http://predict-service:8003/api/v1/predict/24h",
+                f"{PREDICT_SERVICE_URL}/api/v1/predict/24h",
                 json={
                     "tenant_id": tenant_id,
                     "model_type": "lightgbm"
                 }
             )
+            ok = response.status_code == 200
             logger.info(f"24h prediction generated for {tenant_id}", status=response.status_code)
+            log_task(tenant_id, "predict_24h", "success" if ok else "failed", None, started_at, datetime.now(), "hourly")
     except Exception as e:
         logger.error(f"Failed to generate 24h prediction: {e}")
+        log_task(tenant_id, "predict_24h", "failed", str(e), started_at, datetime.now(), "hourly")
 
 
 def trigger_daily_training(tenant_id: str, model_type: str = "lightgbm"):
+    started_at = datetime.now()
     try:
         with httpx.Client(timeout=60.0) as client:
             response = client.post(
-                "http://train-service:8002/api/v1/train/daily",
+                f"{TRAIN_SERVICE_URL}/api/v1/train/daily",
                 json={
                     "tenant_id": tenant_id,
                     "model_type": model_type,
                     "force_retrain": True
                 }
             )
+            ok = response.status_code == 200
             logger.info(f"Daily training triggered for {tenant_id}", status=response.status_code)
+            log_task(tenant_id, "train_daily", "started" if ok else "failed", None, started_at, datetime.now(), "daily")
     except Exception as e:
         logger.error(f"Failed to trigger daily training: {e}")
+        log_task(tenant_id, "train_daily", "failed", str(e), started_at, datetime.now(), "daily")
 
 
 def generate_daily_prediction(tenant_id: str):
+    started_at = datetime.now()
     try:
         with httpx.Client(timeout=30.0) as client:
             response = client.post(
-                "http://predict-service:8003/api/v1/predict/7d/daily",
+                f"{PREDICT_SERVICE_URL}/api/v1/predict/7d/daily",
                 json={
                     "tenant_id": tenant_id,
                     "model_type": "lightgbm"
                 }
             )
+            ok = response.status_code == 200
             logger.info(f"Daily 7d prediction generated for {tenant_id}", status=response.status_code)
+            log_task(tenant_id, "predict_7d_daily", "success" if ok else "failed", None, started_at, datetime.now(), "daily")
     except Exception as e:
         logger.error(f"Failed to generate daily prediction: {e}")
+        log_task(tenant_id, "predict_7d_daily", "failed", str(e), started_at, datetime.now(), "daily")
 
 
 def sync_daily_data(tenant_id: str, days: int = 365) -> bool:
+    started_at = datetime.now()
     try:
         with httpx.Client(timeout=120.0) as client:
             response = client.post(
@@ -158,11 +202,16 @@ def sync_daily_data(tenant_id: str, days: int = 365) -> bool:
             if response.status_code == 200:
                 try:
                     result = response.json()
-                    return result.get("status") != "no_data" and result.get("records", 0) > 0
+                    ok = result.get("status") != "no_data" and result.get("records", 0) > 0
+                    log_task(tenant_id, "sync", "success" if ok else "skipped", f"同步{result.get('records', 0)}条", started_at, datetime.now(), "daily")
+                    return ok
                 except Exception:
+                    log_task(tenant_id, "sync", "success", "同步完成", started_at, datetime.now(), "daily")
                     return True
+            log_task(tenant_id, "sync", "failed", f"HTTP {response.status_code}", started_at, datetime.now(), "daily")
     except Exception as e:
         logger.error(f"Failed to sync daily data for {tenant_id}: {e}")
+        log_task(tenant_id, "sync", "failed", str(e), started_at, datetime.now(), "daily")
     return False
 
 
@@ -173,7 +222,7 @@ def has_existing_model(tenant_id: str, model_type_suffix: str) -> bool:
 
 def _process_tenant(tenant_id: str, is_daily: bool = False):
     if is_daily:
-        has_data = sync_daily_data(tenant_id)
+        has_data = sync_daily_data(tenant_id, days=365)
     else:
         has_data = sync_data(tenant_id)
 
@@ -181,6 +230,7 @@ def _process_tenant(tenant_id: str, is_daily: bool = False):
 
     if not has_data and not already_trained:
         logger.warning(f"Skipping {tenant_id}: no data synced and no existing model")
+        log_task(tenant_id, "sync", "skipped", "无数据且无已有模型", datetime.now(), datetime.now(), "daily" if is_daily else "hourly")
         return
 
     if is_daily:
@@ -188,6 +238,7 @@ def _process_tenant(tenant_id: str, is_daily: bool = False):
             trigger_daily_training(tenant_id)
             if not wait_for_model(tenant_id, "daily", timeout=300, interval=15):
                 logger.warning(f"Daily model not ready for {tenant_id}, skipping prediction")
+                log_task(tenant_id, "train_daily", "timeout", "训练超时，跳过预测", datetime.now(), datetime.now(), "daily")
                 return
         generate_daily_prediction(tenant_id)
     else:
@@ -195,6 +246,7 @@ def _process_tenant(tenant_id: str, is_daily: bool = False):
             trigger_training(tenant_id)
             if not wait_for_model(tenant_id, "hourly", timeout=300, interval=15):
                 logger.warning(f"Hourly model not ready for {tenant_id}, skipping prediction")
+                log_task(tenant_id, "train_hourly", "timeout", "训练超时，跳过预测", datetime.now(), datetime.now(), "hourly")
                 return
         generate_prediction(tenant_id)
 

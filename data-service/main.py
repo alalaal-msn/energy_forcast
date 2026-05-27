@@ -93,6 +93,20 @@ class DailyData(Base):
     created_at = Column(DateTime, default=datetime.now)
 
 
+class TaskLog(Base):
+    __tablename__ = "task_logs"
+
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    tenant_id = Column(String, nullable=False)
+    task_type = Column(String(50), nullable=False)
+    status = Column(String(20), nullable=False)
+    message = Column(Text)
+    started_at = Column(DateTime)
+    completed_at = Column(DateTime)
+    job_type = Column(String(20))
+    created_at = Column(DateTime, default=datetime.now)
+
+
 Base.metadata.create_all(bind=engine)
 
 app = FastAPI(title="Data Service", version="1.0.0")
@@ -136,9 +150,70 @@ class DailyDataCreate(BaseModel):
     weather: Optional[str] = None
 
 
+class TaskLogCreate(BaseModel):
+    tenant_id: str
+    task_type: str
+    status: str
+    message: Optional[str] = None
+    started_at: Optional[datetime] = None
+    completed_at: Optional[datetime] = None
+    job_type: Optional[str] = None
+
+
+class TaskLogItem(BaseModel):
+    id: int
+    tenant_id: str
+    task_type: str
+    status: str
+    message: Optional[str] = None
+    started_at: Optional[str] = None
+    completed_at: Optional[str] = None
+    job_type: Optional[str] = None
+    created_at: Optional[str] = None
+
+
 @app.get("/health")
 async def health_check():
     return {"status": "healthy", "service": "data-service"}
+
+
+@app.post("/api/v1/task-logs")
+async def create_task_log(log: TaskLogCreate, db=Depends(get_db)):
+    db_log = TaskLog(**log.dict())
+    db.add(db_log)
+    db.commit()
+    db.refresh(db_log)
+    return {"status": "ok", "id": db_log.id}
+
+
+@app.get("/api/v1/task-logs")
+async def list_task_logs(limit: int = 50, offset: int = 0, task_type: str = None, job_type: str = None, db=Depends(get_db)):
+    query = db.query(TaskLog)
+    if task_type:
+        query = query.filter(TaskLog.task_type == task_type)
+    if job_type:
+        query = query.filter(TaskLog.job_type == job_type)
+    total = query.count()
+    logs = query.order_by(TaskLog.created_at.desc()).offset(offset).limit(limit).all()
+    return {
+        "total": total,
+        "offset": offset,
+        "limit": limit,
+        "records": [
+            {
+                "id": l.id,
+                "tenant_id": l.tenant_id,
+                "task_type": l.task_type,
+                "status": l.status,
+                "message": l.message,
+                "started_at": l.started_at.isoformat() if l.started_at else None,
+                "completed_at": l.completed_at.isoformat() if l.completed_at else None,
+                "job_type": l.job_type,
+                "created_at": l.created_at.isoformat() if l.created_at else None,
+            }
+            for l in logs
+        ]
+    }
 
 
 @app.post("/api/v1/tenants", response_model=TenantCreate)
@@ -265,6 +340,7 @@ async def get_electricity_data(
     start_date: Optional[str] = None,
     end_date: Optional[str] = None,
     limit: int = 1000,
+    offset: int = 0,
     db=Depends(get_db)
 ):
     query = db.query(ElectricityData).filter(ElectricityData.tenant_id == tenant_id)
@@ -274,18 +350,24 @@ async def get_electricity_data(
     if end_date:
         query = query.filter(ElectricityData.timestamp <= datetime.fromisoformat(end_date))
 
-    data = query.order_by(ElectricityData.timestamp.desc()).limit(limit).all()
+    total = query.count()
+    data = query.order_by(ElectricityData.timestamp.desc()).offset(offset).limit(limit).all()
 
-    return [
-        {
-            "timestamp": d.timestamp.isoformat(),
-            "load_kw": d.load_kw,
-            "temperature": d.temperature,
-            "humidity": d.humidity,
-            "is_holiday": bool(d.is_holiday)
-        }
-        for d in data
-    ]
+    return {
+        "total": total,
+        "offset": offset,
+        "limit": limit,
+        "records": [
+            {
+                "timestamp": d.timestamp.isoformat(),
+                "load_kw": d.load_kw,
+                "temperature": d.temperature,
+                "humidity": d.humidity,
+                "is_holiday": bool(d.is_holiday)
+            }
+            for d in data
+        ]
+    }
 
 
 @app.post("/api/v1/daily/import")
@@ -343,6 +425,7 @@ async def get_daily_data(
     start_date: Optional[str] = None,
     end_date: Optional[str] = None,
     limit: int = 1000,
+    offset: int = 0,
     db=Depends(get_db)
 ):
     query = db.query(DailyData).filter(DailyData.tenant_id == tenant_id)
@@ -352,24 +435,30 @@ async def get_daily_data(
     if end_date:
         query = query.filter(DailyData.date <= datetime.fromisoformat(end_date).date())
 
-    data = query.order_by(DailyData.date.desc()).limit(limit).all()
+    total = query.count()
+    data = query.order_by(DailyData.date.desc()).offset(offset).limit(limit).all()
 
-    return [
-        {
-            "date": d.date.isoformat(),
-            "load_kwh": d.load_kwh,
-            "avg_temperature": d.avg_temperature,
-            "avg_humidity": d.avg_humidity,
-            "is_holiday": bool(d.is_holiday),
-            "is_overday": bool(d.is_overday),
-            "qiwen_h": d.qiwen_h,
-            "qiwen_l": d.qiwen_l,
-            "xiangdushidu": d.xiangdushidu,
-            "fengxiang": d.fengxiang,
-            "weather": d.weather,
-        }
-        for d in data
-    ]
+    return {
+        "total": total,
+        "offset": offset,
+        "limit": limit,
+        "records": [
+            {
+                "date": d.date.isoformat(),
+                "load_kwh": d.load_kwh,
+                "avg_temperature": d.avg_temperature,
+                "avg_humidity": d.avg_humidity,
+                "is_holiday": bool(d.is_holiday),
+                "is_overday": bool(d.is_overday),
+                "qiwen_h": d.qiwen_h,
+                "qiwen_l": d.qiwen_l,
+                "xiangdushidu": d.xiangdushidu,
+                "fengxiang": d.fengxiang,
+                "weather": d.weather,
+            }
+            for d in data
+        ]
+    }
 
 
 if __name__ == "__main__":

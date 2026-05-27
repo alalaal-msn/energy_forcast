@@ -1,303 +1,439 @@
-<!DOCTYPE html>
-<html lang="zh-CN">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>租户详情 - 能源预测系统</title>
-    <style>
-        * { margin: 0; padding: 0; box-sizing: border-box; }
-        body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background: #f5f7fa; }
-        .container { max-width: 1200px; margin: 0 auto; padding: 20px; }
-        
-        header { background: #fff; padding: 20px; box-shadow: 0 2px 4px rgba(0,0,0,0.1); margin-bottom: 20px; }
-        header h1 { color: #1a73e8; font-size: 24px; }
-        header .nav { display: flex; gap: 15px; margin-top: 15px; }
-        header .nav a { text-decoration: none; color: #5f6368; padding: 8px 16px; border-radius: 4px; }
-        header .nav a:hover, header .nav a.active { background: #e8f0fe; color: #1a73e8; }
-        
-        .card { background: #fff; border-radius: 8px; padding: 20px; margin-bottom: 20px; box-shadow: 0 1px 3px rgba(0,0,0,0.1); }
-        .card h2 { color: #202124; font-size: 18px; margin-bottom: 15px; padding-bottom: 10px; border-bottom: 1px solid #eee; }
-        
-        .info-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 20px; }
-        .info-item { padding: 15px; background: #f8f9fa; border-radius: 4px; }
-        .info-item label { display: block; color: #5f6368; font-size: 12px; margin-bottom: 5px; }
-        .info-item span { font-size: 18px; color: #202124; font-weight: 500; }
-        
-        .btn { display: inline-block; padding: 10px 20px; background: #1a73e8; color: white; border: none; border-radius: 4px; cursor: pointer; font-size: 14px; text-decoration: none; }
-        .btn:hover { background: #1557b0; }
-        .btn-success { background: #34a853; }
-        .btn-success:hover { background: #2e8b47; }
-        
-        .status { display: inline-block; padding: 4px 12px; border-radius: 12px; font-size: 12px; }
-        .status-ready { background: #e6f4ea; color: #137333; }
-        .status-training { background: #feefc3; color: #b06000; }
-        .status-failed { background: #fce8e6; color: #c5221f; }
-        
-        table { width: 100%; border-collapse: collapse; }
-        th, td { padding: 10px; text-align: left; border-bottom: 1px solid #eee; font-size: 14px; }
-        th { background: #f8f9fa; color: #5f6368; font-weight: 500; }
-        
-        .actions { display: flex; gap: 10px; margin-top: 20px; }
-    </style>
-</head>
-<body>
-    <header>
-        <div class="container">
-            <h1>⚡ 能源预测系统</h1>
-            <nav class="nav">
-                <a href="/">仪表盘</a>
-                <a href="/tenants" class="active">租户管理</a>
-                <a href="/import">导入数据</a>
-                <a href="/models">模型管理</a>
-                <a href="/predictions">预测记录</a>
-            </nav>
+{% extends "base.html" %}
+{% block title %}租户详情 - 能源预测系统{% endblock %}
+{% block nav_tenants %}class="active"{% endblock %}
+{% block extra_style %}
+.info-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 20px; }
+.info-item { padding: 15px; background: #f8f9fa; border-radius: 4px; }
+.info-item label { display: block; color: #5f6368; font-size: 12px; margin-bottom: 5px; }
+.info-item span { font-size: 18px; color: #202124; font-weight: 500; }
+.actions { display: flex; gap: 10px; margin-top: 20px; }
+.modal-overlay { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.4); z-index: 1000; align-items: center; justify-content: center; }
+.modal-overlay.active { display: flex; }
+.modal-box { background: #fff; border-radius: 8px; padding: 24px; width: 400px; max-width: 90vw; box-shadow: 0 8px 32px rgba(0,0,0,0.2); }
+.modal-box h3 { margin-bottom: 16px; color: #202124; }
+.modal-box .form-group { margin-bottom: 14px; }
+.modal-box .form-group label { display: block; color: #5f6368; font-size: 13px; margin-bottom: 4px; }
+.modal-box .form-group input, .modal-box .form-group select { width: 100%; padding: 8px 10px; border: 1px solid #ddd; border-radius: 4px; font-size: 14px; }
+.modal-actions { display: flex; gap: 10px; justify-content: flex-end; margin-top: 20px; }
+.modal-actions .btn-cancel { background: #f1f3f4; color: #5f6368; }
+.modal-actions .btn-cancel:hover { background: #e8eaed; }
+{% endblock %}
+{% block content %}
+{% if tenant %}
+<a href="/tenants" class="back-link">← 返回列表</a>
+<div class="card" style="max-width:1200px;">
+    <h2>租户信息</h2>
+    <div class="info-grid">
+        <div class="info-item">
+            <label>租户ID</label>
+            <span>{{ tenant.id }}</span>
         </div>
-    </header>
-    
-    <div class="container">
-        {% if tenant %}
-        <div class="card">
-            <h2>租户信息</h2>
-            <div class="info-grid">
-                <div class="info-item">
-                    <label>租户ID</label>
-                    <span>{{ tenant.id }}</span>
-                </div>
-                <div class="info-item">
-                    <label>公司名称</label>
-                    <span>{{ tenant.name }}</span>
-                </div>
-                <div class="info-item">
-                    <label>行业</label>
-                    <span>{{ tenant.industry or '-' }}</span>
-                </div>
-            </div>
+        <div class="info-item">
+            <label>公司名称</label>
+            <span>{{ tenant.name }}</span>
         </div>
-        
-        <div class="card">
-            <h2>模型状态 — 小时级</h2>
-            {% if model %}
-            <div class="info-grid">
-                <div class="info-item">
-                    <label>模型类型</label>
-                    <span>{{ model.model_type }}</span>
-                </div>
-                <div class="info-item">
-                    <label>状态</label>
-                    <span class="status status-{{ model.status }}">{{ model.status }}</span>
-                </div>
-                <div class="info-item">
-                    <label>RMSE</label>
-                    <span>{{ "%.2f"|format(model.rmse or 0) }}</span>
-                </div>
-                <div class="info-item">
-                    <label>MAE</label>
-                    <span>{{ "%.2f"|format(model.mae or 0) }}</span>
-                </div>
-                <div class="info-item">
-                    <label>MAPE</label>
-                    <span>{{ "%.2f"|format(model.mape or 0) }}%</span>
-                </div>
-                <div class="info-item">
-                    <label>R²</label>
-                    <span>{{ "%.4f"|format(model.r2 or 0) }}</span>
-                </div>
-                <div class="info-item">
-                    <label>训练时间</label>
-                    <span>{{ model.trained_at[:19] if model.trained_at else '-' }}</span>
-                </div>
-            </div>
-            <div class="actions">
-                <button onclick="retrain()" class="btn btn-success">重新训练</button>
-            </div>
-            {% else %}
-            <p style="color: #5f6368; margin-bottom: 15px;">尚未训练小时级模型</p>
-            <button onclick="train()" class="btn btn-success">训练模型</button>
-            {% endif %}
+        <div class="info-item">
+            <label>行业</label>
+            <span>{{ tenant.industry or '-' }}</span>
         </div>
+    </div>
+</div>
 
-        <div class="card">
-            <h2>模型状态 — 天级</h2>
-            {% if daily_model %}
-            <div class="info-grid">
-                <div class="info-item">
-                    <label>模型类型</label>
-                    <span>{{ daily_model.model_type }}</span>
-                </div>
-                <div class="info-item">
-                    <label>状态</label>
-                    <span class="status status-{{ daily_model.status }}">{{ daily_model.status }}</span>
-                </div>
-                <div class="info-item">
-                    <label>RMSE</label>
-                    <span>{{ "%.2f"|format(daily_model.rmse or 0) }}</span>
-                </div>
-                <div class="info-item">
-                    <label>MAE</label>
-                    <span>{{ "%.2f"|format(daily_model.mae or 0) }}</span>
-                </div>
-                <div class="info-item">
-                    <label>MAPE</label>
-                    <span>{{ "%.2f"|format(daily_model.mape or 0) }}%</span>
-                </div>
-                <div class="info-item">
-                    <label>R²</label>
-                    <span>{{ "%.4f"|format(daily_model.r2 or 0) }}</span>
-                </div>
-                <div class="info-item">
-                    <label>训练时间</label>
-                    <span>{{ daily_model.trained_at[:19] if daily_model.trained_at else '-' }}</span>
-                </div>
-            </div>
-            <div class="actions">
-                <button onclick="retrainDaily()" class="btn btn-success">重新训练（天级）</button>
-            </div>
-            {% else %}
-            <p style="color: #5f6368; margin-bottom: 15px;">尚未训练天级模型</p>
-            <button onclick="trainDaily()" class="btn btn-success">训练天级模型</button>
-            {% endif %}
+<div class="card" style="max-width:1200px;">
+    <h2>模型状态 — 小时级</h2>
+    {% if model %}
+    <div class="info-grid">
+        <div class="info-item">
+            <label>模型类型</label>
+            <span>{{ model.model_type }}</span>
         </div>
-        
-        <div class="card">
-            <h2>小时级用电数据 ({{ electricity_data|length }} 条)
-                {% if electricity_data|length > 0 %}
-                <button onclick="deleteAllData()" style="float: right; background: #ea4335; color: white; border: none; padding: 5px 10px; border-radius: 4px; cursor: pointer; font-size: 12px;">清空数据</button>
-                {% endif %}
-            </h2>
-            <table>
-                <tr>
-                    <th>时间</th>
-                    <th>用电量 (kW)</th>
-                    <th>温度 (°C)</th>
-                    <th>湿度 (%)</th>
-                    <th>节假日</th>
-                </tr>
-                {% for d in electricity_data[:50] %}
-                <tr>
-                    <td>{{ d.timestamp[:16] }}</td>
-                    <td>{{ d.load_kw }}</td>
-                    <td>{{ d.temperature or '-' }}</td>
-                    <td>{{ d.humidity or '-' }}</td>
-                    <td>{{ '是' if d.is_holiday else '否' }}</td>
-                </tr>
-                {% endfor %}
-            </table>
-            {% if electricity_data|length > 50 %}
-            <p style="margin-top: 10px; color: #5f6368; font-size: 14px;">... 还有 {{ electricity_data|length - 50 }} 条数据</p>
-            {% endif %}
+        <div class="info-item">
+            <label>状态</label>
+            <span class="status status-{{ model.status }}" id="hourlyStatus">{{ model.status }}</span>
         </div>
-        
-        {% if daily_data %}
-        <div class="card">
-            <h2>天级用电数据 ({{ daily_data|length }} 条)</h2>
-            <table>
-                <tr>
-                    <th>日期</th>
-                    <th>日用电量 (kWh)</th>
-                    <th>平均温度 (°C)</th>
-                    <th>最低温度</th>
-                    <th>最高温度</th>
-                    <th>湿度</th>
-                    <th>补班</th>
-                    <th>节假日</th>
-                    <th>风向</th>
-                    <th>天气</th>
-                </tr>
-                {% for d in daily_data[:30] %}
-                <tr>
-                    <td>{{ d.date[:10] }}</td>
-                    <td>{{ "%.1f"|format(d.load_kwh) }}</td>
-                    <td>{{ "%.1f"|format(d.avg_temperature) if d.avg_temperature else '-' }}</td>
-                    <td>{{ "%.1f"|format(d.qiwen_l) if d.qiwen_l else '-' }}</td>
-                    <td>{{ "%.1f"|format(d.qiwen_h) if d.qiwen_h else '-' }}</td>
-                    <td>{{ "%.1f"|format(d.xiangdushidu) if d.xiangdushidu else '-' }}</td>
-                    <td>{{ '是' if d.is_overday else '否' }}</td>
-                    <td>{{ '是' if d.is_holiday else '否' }}</td>
-                    <td>{{ d.fengxiang or '-' }}</td>
-                    <td>{{ d.weather or '-' }}</td>
-                </tr>
-                {% endfor %}
-            </table>
-            {% if daily_data|length > 30 %}
-            <p style="margin-top: 10px; color: #5f6368; font-size: 14px;">... 还有 {{ daily_data|length - 30 }} 条数据</p>
-            {% endif %}
+        <div class="info-item">
+            <label>RMSE</label>
+            <span>{{ "%.2f"|format(model.rmse or 0) }}</span>
         </div>
-        {% endif %}
+        <div class="info-item">
+            <label>MAE</label>
+            <span>{{ "%.2f"|format(model.mae or 0) }}</span>
+        </div>
+        <div class="info-item">
+            <label>MAPE</label>
+            <span>{{ "%.2f"|format(model.mape or 0) }}%</span>
+        </div>
+        <div class="info-item">
+            <label>R²</label>
+            <span>{{ "%.4f"|format(model.r2 or 0) }}</span>
+        </div>
+        <div class="info-item">
+            <label>训练时间</label>
+            <span>{{ model.trained_at[:19] if model.trained_at else '-' }}</span>
+        </div>
+    </div>
+    <div class="actions">
+                <button onclick="retrain(this)" class="btn btn-success">重新训练</button>
+    </div>
+    {% else %}
+    <p style="color: #5f6368; margin-bottom: 15px;">尚未训练小时级模型</p>
+            <button onclick="train(this)" class="btn btn-success">训练模型</button>
+    {% endif %}
+</div>
 
-        <div class="actions">
-            <a href="/predictions/{{ tenant.id }}" class="btn">查看预测记录</a>
+<div class="card" style="max-width:1200px;">
+    <h2>模型状态 — 天级</h2>
+    {% if daily_model %}
+    <div class="info-grid">
+        <div class="info-item">
+            <label>模型类型</label>
+            <span>{{ daily_model.model_type }}</span>
         </div>
-        {% else %}
-        <div class="card">
-            <p>租户不存在</p>
-            <a href="/tenants" class="btn">返回列表</a>
+        <div class="info-item">
+            <label>状态</label>
+            <span class="status status-{{ daily_model.status }}" id="dailyStatus">{{ daily_model.status }}</span>
         </div>
+        <div class="info-item">
+            <label>RMSE</label>
+            <span>{{ "%.2f"|format(daily_model.rmse or 0) }}</span>
+        </div>
+        <div class="info-item">
+            <label>MAE</label>
+            <span>{{ "%.2f"|format(daily_model.mae or 0) }}</span>
+        </div>
+        <div class="info-item">
+            <label>MAPE</label>
+            <span>{{ "%.2f"|format(daily_model.mape or 0) }}%</span>
+        </div>
+        <div class="info-item">
+            <label>R²</label>
+            <span>{{ "%.4f"|format(daily_model.r2 or 0) }}</span>
+        </div>
+        <div class="info-item">
+            <label>训练时间</label>
+            <span>{{ daily_model.trained_at[:19] if daily_model.trained_at else '-' }}</span>
+        </div>
+    </div>
+    <div class="actions">
+                <button onclick="retrainDaily(this)" class="btn btn-success">重新训练（天级）</button>
+    </div>
+    {% else %}
+    <p style="color: #5f6368; margin-bottom: 15px;">尚未训练天级模型</p>
+            <button onclick="trainDaily(this)" class="btn btn-success">训练天级模型</button>
+    {% endif %}
+</div>
+
+<div class="card" style="max-width:1200px;" id="electricityTable">
+    <h2>小时级用电数据 ({{ electricity_total }} 条)</h2>
+    <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:12px;">
+        <label style="font-size:13px;color:#5f6368;">从 <input type="date" id="delStartDate" style="padding:4px 8px;border:1px solid #ddd;border-radius:4px;font-size:13px;"></label>
+        <label style="font-size:13px;color:#5f6368;">到 <input type="date" id="delEndDate" style="padding:4px 8px;border:1px solid #ddd;border-radius:4px;font-size:13px;"></label>
+        {% if electricity_total > 0 %}
+        <button onclick="deleteAllData(this)" class="btn btn-danger btn-sm">清空数据</button>
         {% endif %}
     </div>
-    
-    <script>
-        function showTrainModal(defaultType) {
-            const modelType = prompt('请选择模型类型 (lightgbm/xgboost):', defaultType);
-            if (!modelType || !['lightgbm', 'xgboost'].includes(modelType.toLowerCase())) {
-                alert('请输入 lightgbm 或 xgboost');
-                return;
-            }
-            
-            const lr = prompt('学习率 (0.01-0.2, 默认0.05):', '0.05');
-            const depth = prompt('最大深度 (3-10, 默认6):', '6');
-            const leaves = prompt('叶子数 (15-127, 默认31, 仅LightGBM):', '31');
-            
-            let url = '/api/tenants/' + modelType.toLowerCase() + '/{{ tenant.id }}/train';
-            const params = new URLSearchParams();
-            if (lr && lr !== '0.05') params.append('learning_rate', lr);
-            if (depth && depth !== '6') params.append('max_depth', depth);
-            if (leaves && leaves !== '31' && modelType.toLowerCase() === 'lightgbm') params.append('num_leaves', leaves);
-            
-            if (params.toString()) url += '?' + params.toString();
-            
-            fetch(url, {method: 'POST'})
-                .then(() => window.location.reload());
-        }
-        
-        function train() {
-            showTrainModal('lightgbm');
-        }
-        
-        function retrain() {
-            if (confirm('确定要重新训练小时级模型吗?')) {
-                showTrainModal('lightgbm');
-            }
-        }
+    {% if electricity_data %}
+    <div class="table-wrap">
+    <table>
+        <tr>
+            <th>时间</th>
+            <th>用电量 (kW)</th>
+            <th>温度 (°C)</th>
+            <th>湿度 (%)</th>
+            <th>节假日</th>
+        </tr>
+        {% for d in electricity_data %}
+        <tr>
+            <td>{{ d.timestamp[:16] }}</td>
+            <td>{{ d.load_kw }}</td>
+            <td>{{ d.temperature or '-' }}</td>
+            <td>{{ d.humidity or '-' }}</td>
+            <td>{{ '是' if d.is_holiday else '否' }}</td>
+        </tr>
+        {% endfor %}
+    </table>
+    </div>
+    {% set e_page = (electricity_offset // electricity_page_size) + 1 %}
+    {% set e_pages = ((electricity_total - 1) // electricity_page_size) + 1 if electricity_total > 0 else 1 %}
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-top:10px;">
+        <span style="color:#5f6368;font-size:13px;">第 {{ e_page }}/{{ e_pages }} 页（共 {{ electricity_total }} 条）</span>
+        <div style="display:flex;gap:8px;">
+            {% if electricity_offset > 0 %}
+            <a href="?electricity_offset={{ electricity_offset - electricity_page_size }}&daily_offset={{ daily_offset }}#electricityTable" class="btn btn-sm">← 上一页</a>
+            {% endif %}
+            {% if electricity_offset + electricity_page_size < electricity_total %}
+            <a href="?electricity_offset={{ electricity_offset + electricity_page_size }}&daily_offset={{ daily_offset }}#electricityTable" class="btn btn-sm">下一页 →</a>
+            {% endif %}
+        </div>
+    </div>
+    {% else %}
+    <div class="empty">暂无小时级用电数据</div>
+    {% endif %}
+</div>
 
-        function trainDaily() {
-            const modelType = prompt('请选择模型类型 (lightgbm/xgboost):', 'lightgbm');
-            if (!modelType || !['lightgbm', 'xgboost'].includes(modelType.toLowerCase())) {
-                alert('请输入 lightgbm 或 xgboost');
-                return;
-            }
-            fetch('/api/tenants/' + modelType.toLowerCase() + '/{{ tenant.id }}/train/daily', {method: 'POST'})
-                .then(() => window.location.reload());
-        }
+{% if daily_data %}
+<div class="card" style="max-width:1200px;" id="dailyTable">
+    <h2>天级用电数据 ({{ daily_total }} 条)</h2>
+    <div class="table-wrap">
+    <table>
+        <tr>
+            <th>日期</th>
+            <th>日用电量 (kWh)</th>
+            <th>平均温度 (°C)</th>
+            <th>最低温度</th>
+            <th>最高温度</th>
+            <th>湿度</th>
+            <th>补班</th>
+            <th>节假日</th>
+            <th>风向</th>
+            <th>天气</th>
+        </tr>
+        {% for d in daily_data %}
+        <tr>
+            <td>{{ d.date[:10] }}</td>
+            <td>{{ "%.1f"|format(d.load_kwh) }}</td>
+            <td>{{ "%.1f"|format(d.avg_temperature) if d.avg_temperature else '-' }}</td>
+            <td>{{ "%.1f"|format(d.qiwen_l) if d.qiwen_l else '-' }}</td>
+            <td>{{ "%.1f"|format(d.qiwen_h) if d.qiwen_h else '-' }}</td>
+            <td>{{ "%.1f"|format(d.xiangdushidu) if d.xiangdushidu else '-' }}</td>
+            <td>{{ '是' if d.is_overday else '否' }}</td>
+            <td>{{ '是' if d.is_holiday else '否' }}</td>
+            <td>{{ d.fengxiang or '-' }}</td>
+            <td>{{ d.weather or '-' }}</td>
+        </tr>
+        {% endfor %}
+    </table>
+    </div>
+    {% set d_page = (daily_offset // daily_page_size) + 1 %}
+    {% set d_pages = ((daily_total - 1) // daily_page_size) + 1 if daily_total > 0 else 1 %}
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-top:10px;">
+        <span style="color:#5f6368;font-size:13px;">第 {{ d_page }}/{{ d_pages }} 页（共 {{ daily_total }} 条）</span>
+        <div style="display:flex;gap:8px;">
+            {% if daily_offset > 0 %}
+            <a href="?electricity_offset={{ electricity_offset }}&daily_offset={{ daily_offset - daily_page_size }}#dailyTable" class="btn btn-sm">← 上一页</a>
+            {% endif %}
+            {% if daily_offset + daily_page_size < daily_total %}
+            <a href="?electricity_offset={{ electricity_offset }}&daily_offset={{ daily_offset + daily_page_size }}#dailyTable" class="btn btn-sm">下一页 →</a>
+            {% endif %}
+        </div>
+    </div>
+</div>
+{% elif daily_total == 0 %}
+<div class="card" style="max-width:1200px;">
+    <h2>天级用电数据</h2>
+    <div class="empty">暂无天级用电数据</div>
+</div>
+{% endif %}
 
-        function retrainDaily() {
-            if (confirm('确定要重新训练天级模型吗?')) {
-                trainDaily();
-            }
-        }
-        
-        function deleteAllData() {
-            if (!confirm('确定要清空该租户的所有用电数据吗？此操作不可恢复！')) return;
-            
-            fetch('/api/electricity/{{ tenant.id }}', {method: 'DELETE'})
-                .then(res => res.json())
-                .then(data => {
-                    alert('已删除 ' + (data.count || 0) + ' 条记录');
+<div class="actions" style="max-width:1200px;margin:0 auto;">
+    <a href="/predictions/{{ tenant.id }}" class="btn">查看预测记录</a>
+</div>
+{% else %}
+<div class="card">
+    <p>租户不存在</p>
+    <a href="/tenants" class="back-link">← 返回列表</a>
+</div>
+{% endif %}
+
+<div class="modal-overlay" id="trainModal" onclick="if(event.target===this)closeTrainModal()">
+    <div class="modal-box">
+        <h3 id="modalTitle">训练小时级模型</h3>
+        <div class="form-group">
+            <label>模型类型</label>
+            <select id="modalModelType">
+                <option value="lightgbm">LightGBM</option>
+                <option value="xgboost">XGBoost</option>
+            </select>
+        </div>
+        <div class="form-group" id="modalLrGroup">
+            <label>学习率 (0.01-0.2)</label>
+            <input type="number" id="modalLr" value="0.05" min="0.01" max="0.2" step="0.01">
+        </div>
+        <div class="form-group" id="modalDepthGroup">
+            <label>最大深度 (3-10)</label>
+            <input type="number" id="modalDepth" value="6" min="3" max="10">
+        </div>
+        <div class="form-group" id="modalLeavesGroup">
+            <label>叶子数 (15-127, 仅 LightGBM)</label>
+            <input type="number" id="modalLeaves" value="31" min="15" max="127">
+        </div>
+        <div class="modal-actions">
+            <button class="btn btn-cancel" onclick="closeTrainModal()">取消</button>
+            <button class="btn" onclick="confirmTrain()">开始训练</button>
+        </div>
+    </div>
+</div>
+
+<script>
+    let pendingTrainBtn = null;
+    let modalMode = 'hourly';
+
+    async function doTrain(url, btn) {
+        btn.disabled = true;
+        let elapsed = 0;
+        let wasTraining = false;
+
+        const timer = setInterval(() => {
+            elapsed++;
+            btn.textContent = '训练中 ' + elapsed + 's';
+        }, 1000);
+
+        const poll = async () => {
+            try {
+                const r = await fetch('/api/models');
+                const data = await r.json();
+                const allModels = data.records || [];
+                const tenantModels = allModels
+                    .filter(m => m.tenant_id === '{{ tenant.id }}')
+                    .sort((a, b) => {
+                        const aTime = a.status === 'training' ? Date.now() : new Date(a.trained_at || 0).getTime();
+                        const bTime = b.status === 'training' ? Date.now() : new Date(b.trained_at || 0).getTime();
+                        return bTime - aTime;
+                    });
+                const training = tenantModels.filter(m => m.status === 'training');
+                const ready = tenantModels.filter(m => m.status === 'ready');
+
+                let latestHourly = null, latestDaily = null;
+                for (const m of tenantModels) {
+                    if (m.model_type && m.model_type.endsWith('_daily')) {
+                        if (!latestDaily) latestDaily = m;
+                    } else {
+                        if (!latestHourly) latestHourly = m;
+                    }
+                }
+                const updateBadge = (id, model) => {
+                    const badge = document.getElementById(id);
+                    if (!badge) return;
+                    badge.textContent = model ? (model.status === 'training' ? '训练中' : model.status) : '无';
+                    badge.className = 'status status-' + (model ? model.status : 'failed');
+                };
+                updateBadge('hourlyStatus', latestHourly);
+                updateBadge('dailyStatus', latestDaily);
+
+                if (training.length > 0) {
+                    wasTraining = true;
+                } else if (wasTraining && ready.length > 0) {
+                    clearInterval(timer);
+                    btn.textContent = '训练完成 ✓';
+                    await new Promise(r => setTimeout(r, 600));
                     window.location.reload();
-                })
-                .catch(err => {
-                    alert('删除失败: ' + err);
-                });
+                    return;
+                }
+
+                const failed = tenantModels.filter(m => m.status === 'failed');
+                if (failed.length > 0 && tenantModels[0] && tenantModels[0].status === 'failed') {
+                    clearInterval(timer);
+                    btn.textContent = '训练失败';
+                    btn.disabled = false;
+                    return;
+                }
+            } catch {}
+            setTimeout(poll, 3000);
+        };
+
+        try {
+            const resp = await fetch(url, {method: 'POST'});
+            if (!resp.ok) throw new Error('触发训练失败');
+            btn.textContent = '训练中 0s';
+            setTimeout(poll, 3000);
+        } catch {
+            clearInterval(timer);
+            btn.textContent = '训练失败，重试';
+            btn.disabled = false;
         }
-    </script>
-</body>
-</html>
+    }
+
+    function closeTrainModal() {
+        document.getElementById('trainModal').classList.remove('active');
+    }
+
+    function showTrainModal(btn, mode) {
+        modalMode = mode || 'hourly';
+        pendingTrainBtn = btn;
+
+        const isHourly = mode === 'hourly';
+        document.getElementById('modalTitle').textContent = isHourly ? '训练小时级模型' : '训练天级模型';
+        document.getElementById('modalLrGroup').style.display = isHourly ? 'block' : 'none';
+        document.getElementById('modalDepthGroup').style.display = isHourly ? 'block' : 'none';
+        document.getElementById('modalLeavesGroup').style.display =
+            isHourly && document.getElementById('modalModelType').value === 'lightgbm' ? 'block' : 'none';
+        document.getElementById('trainModal').classList.add('active');
+    }
+
+    document.getElementById('modalModelType').addEventListener('change', function() {
+        if (modalMode === 'hourly') {
+            document.getElementById('modalLeavesGroup').style.display =
+                this.value === 'lightgbm' ? 'block' : 'none';
+        }
+    });
+
+    async function confirmTrain() {
+        const modelType = document.getElementById('modalModelType').value;
+        const tenantId = '{{ tenant.id }}';
+        const isHourly = modalMode === 'hourly';
+        let url = isHourly
+            ? '/api/tenants/' + modelType + '/' + tenantId + '/train'
+            : '/api/tenants/' + modelType + '/' + tenantId + '/train/daily';
+        if (isHourly) {
+            const params = new URLSearchParams();
+            const lr = document.getElementById('modalLr').value;
+            const depth = document.getElementById('modalDepth').value;
+            if (lr !== '0.05') params.append('learning_rate', lr);
+            if (depth !== '6') params.append('max_depth', depth);
+            if (modelType === 'lightgbm') {
+                const leaves = document.getElementById('modalLeaves').value;
+                if (leaves !== '31') params.append('num_leaves', leaves);
+            }
+            if (params.toString()) url += '?' + params.toString();
+        }
+        closeTrainModal();
+        await doTrain(url, pendingTrainBtn);
+    }
+
+    function train(btn) {
+        showTrainModal(btn, 'hourly');
+    }
+    
+    function retrain(btn) {
+        if (confirm('确定要重新训练小时级模型吗?')) {
+            showTrainModal(btn, 'hourly');
+        }
+    }
+
+    async function trainDaily(btn) {
+        showTrainModal(btn, 'daily');
+    }
+
+    function retrainDaily(btn) {
+        if (confirm('确定要重新训练天级模型吗?')) {
+            showTrainModal(btn, 'daily');
+        }
+    }
+    
+    async function deleteAllData(btn) {
+        const startDate = document.getElementById('delStartDate').value;
+        const endDate = document.getElementById('delEndDate').value;
+        const range = (startDate || endDate) ? ` (${startDate || '...'} ~ ${endDate || '...'})` : ' 全部';
+        if (!confirm(`确定要删除${range}数据吗？此操作不可恢复！`)) return;
+        
+        btn.disabled = true;
+        btn.textContent = '删除中...';
+        try {
+            let url = '/api/electricity/{{ tenant.id }}';
+            const params = new URLSearchParams();
+            if (startDate) params.append('start_date', startDate);
+            if (endDate) params.append('end_date', endDate);
+            const qs = params.toString();
+            if (qs) url += '?' + qs;
+            const res = await fetch(url, {method: 'DELETE'});
+            const data = await res.json();
+            alert('已删除 ' + (data.count || 0) + ' 条记录');
+            window.location.reload();
+        } catch(err) {
+            btn.disabled = false;
+            btn.textContent = '清空数据';
+            alert('删除失败: ' + err);
+        }
+    }
+</script>
+{% endblock %}

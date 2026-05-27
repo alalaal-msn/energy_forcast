@@ -31,6 +31,7 @@ async def dashboard(request: Request):
     tenants = []
     models = []
     services = {}
+    task_logs = []
     
     async with httpx.AsyncClient() as client:
         try:
@@ -40,11 +41,23 @@ async def dashboard(request: Request):
             pass
 
         try:
-            models_resp = await client.get(f"{TRAIN_SERVICE}/api/v1/models", timeout=5.0)
-            models = models_resp.json() if models_resp.status_code == 200 else []
+            models_resp = await client.get(f"{TRAIN_SERVICE}/api/v1/models", params={"limit": 1000}, timeout=5.0)
+            if models_resp.status_code == 200:
+                mj = models_resp.json()
+                models = mj.get("records", []) if isinstance(mj, dict) else mj
+            else:
+                models = []
         except:
             pass
-        
+
+        try:
+            logs_resp = await client.get(f"{DATA_SERVICE}/api/v1/task-logs", params={"limit": 50}, timeout=5.0)
+            if logs_resp.status_code == 200:
+                lj = logs_resp.json()
+                task_logs = lj.get("records", []) if isinstance(lj, dict) else []
+        except:
+            pass
+
         # Check each service health
         service_urls = {
             "api-gateway": "http://api-gateway:8000/health",
@@ -67,6 +80,7 @@ async def dashboard(request: Request):
         "tenants": tenants,
         "models": models,
         "services": services,
+        "task_logs": task_logs,
         "data_service": DATA_SERVICE,
         "train_service": TRAIN_SERVICE,
         "predict_service": PREDICT_SERVICE
@@ -137,7 +151,11 @@ async def new_tenant_page(request: Request):
 
 
 @app.get("/tenants/{tenant_id}", response_class=HTMLResponse)
-async def tenant_detail(request: Request, tenant_id: str):
+async def tenant_detail(
+    request: Request, tenant_id: str,
+    electricity_offset: int = 0,
+    daily_offset: int = 0,
+):
     async with httpx.AsyncClient() as client:
         try:
             tenant_resp = await client.get(
@@ -151,15 +169,27 @@ async def tenant_detail(request: Request, tenant_id: str):
         if not tenant:
             raise HTTPException(status_code=404, detail="Tenant not found")
 
+        page_size = 50
         try:
             electricity_resp = await client.get(
                 f"{DATA_SERVICE}/api/v1/electricity/{tenant_id}",
-                params={"limit": 1000},
+                params={"limit": page_size, "offset": electricity_offset},
                 timeout=10.0
             )
-            electricity_data = electricity_resp.json() if electricity_resp.status_code == 200 else []
+            if electricity_resp.status_code == 200:
+                ej = electricity_resp.json()
+                if isinstance(ej, dict):
+                    electricity_data = ej.get("records", [])
+                    electricity_total = ej.get("total", 0)
+                else:
+                    electricity_data = ej
+                    electricity_total = len(ej)
+            else:
+                electricity_data = []
+                electricity_total = 0
         except:
             electricity_data = []
+            electricity_total = 0
 
         model = None
         daily_model = None
@@ -169,7 +199,8 @@ async def tenant_detail(request: Request, tenant_id: str):
                 timeout=10.0
             )
             if models_resp.status_code == 200:
-                all_models = models_resp.json()
+                mj = models_resp.json()
+                all_models = mj.get("records", []) if isinstance(mj, dict) else mj
                 tenant_models = [m for m in all_models if m.get("tenant_id") == tenant_id]
                 hourly_candidates = [m for m in tenant_models if not m.get("model_type", "").endswith("_daily")]
                 daily_candidates = [m for m in tenant_models if m.get("model_type", "").endswith("_daily")]
@@ -182,39 +213,92 @@ async def tenant_detail(request: Request, tenant_id: str):
         except:
             pass
 
+        daily_page_size = 30
         try:
             daily_data_resp = await client.get(
                 f"{DATA_SERVICE}/api/v1/daily/{tenant_id}",
-                params={"limit": 100},
+                params={"limit": daily_page_size, "offset": daily_offset},
                 timeout=10.0
             )
-            daily_data = daily_data_resp.json() if daily_data_resp.status_code == 200 else []
+            if daily_data_resp.status_code == 200:
+                dj = daily_data_resp.json()
+                if isinstance(dj, dict):
+                    daily_data = dj.get("records", [])
+                    daily_total = dj.get("total", 0)
+                else:
+                    daily_data = dj
+                    daily_total = len(dj)
+            else:
+                daily_data = []
+                daily_total = 0
         except:
             daily_data = []
+            daily_total = 0
 
     return templates.TemplateResponse("tenant_detail.html", {
         "request": request,
         "tenant": tenant,
         "electricity_data": electricity_data,
+        "electricity_total": electricity_total,
+        "electricity_offset": electricity_offset,
+        "electricity_page_size": page_size,
         "daily_data": daily_data,
+        "daily_total": daily_total,
+        "daily_offset": daily_offset,
+        "daily_page_size": daily_page_size,
         "model": model,
         "daily_model": daily_model
     })
 
 
 @app.get("/models", response_class=HTMLResponse)
-async def models_page(request: Request):
+async def models_page(request: Request, offset: int = 0):
+    page_size = 20
     async with httpx.AsyncClient() as client:
         try:
-            response = await client.get(f"{TRAIN_SERVICE}/api/v1/models", timeout=10.0)
-            models = response.json() if response.status_code == 200 else []
+            response = await client.get(
+                f"{TRAIN_SERVICE}/api/v1/models",
+                params={"limit": page_size, "offset": offset},
+                timeout=10.0
+            )
+            if response.status_code == 200:
+                mj = response.json()
+                if isinstance(mj, dict):
+                    models = mj.get("records", [])
+                    total = mj.get("total", 0)
+                else:
+                    models = mj
+                    total = len(mj)
+            else:
+                models = []
+                total = 0
         except:
             models = []
+            total = 0
 
     return templates.TemplateResponse("models.html", {
         "request": request,
-        "models": models
+        "models": models,
+        "total": total,
+        "offset": offset,
+        "page_size": page_size
     })
+
+
+@app.get("/api/models")
+async def list_models_api(limit: int = 1000, offset: int = 0):
+    async with httpx.AsyncClient() as client:
+        try:
+            response = await client.get(
+                f"{TRAIN_SERVICE}/api/v1/models",
+                params={"limit": limit, "offset": offset},
+                timeout=10.0
+            )
+            if response.status_code == 200:
+                return response.json()
+            return {"total": 0, "offset": 0, "limit": limit, "records": []}
+        except:
+            return {"total": 0, "offset": 0, "limit": limit, "records": []}
 
 
 @app.delete("/api/models/{tenant_id}")
@@ -260,7 +344,7 @@ async def prediction_detail(
 ):
     async with httpx.AsyncClient() as client:
 
-        async def fetch(horizon, start, end):
+        async def fetch_comparison(horizon, start, end):
             params = {"tenant_id": tenant_id, "limit": 200}
             if horizon:
                 params["horizon"] = horizon
@@ -270,23 +354,24 @@ async def prediction_detail(
                 params["end_date"] = end
             try:
                 r = await client.get(
-                    f"{PREDICT_SERVICE}/api/v1/predict/history",
+                    f"{PREDICT_SERVICE}/api/v1/predict/comparison",
                     params=params, timeout=10.0
                 )
-                return r.json() if r.status_code == 200 else []
+                data = r.json() if r.status_code == 200 else {}
+                return {
+                    "predictions": data.get("predictions", []),
+                    "unit": data.get("unit", "kW" if horizon != "7d_daily" else "kWh"),
+                    "avg": data.get("avg", 0),
+                }
             except:
-                return []
-
-        h24_task = fetch("24h", start_date_24h, end_date_24h)
-        h7d_task = fetch("7d", start_date_7d, end_date_7d)
-        daily_task = fetch("7d_daily", start_date_daily, end_date_daily)
+                return {"predictions": [], "unit": "kW" if horizon != "7d_daily" else "kWh", "avg": 0}
 
         import asyncio
-        h24, h7d, daily = await asyncio.gather(h24_task, h7d_task, daily_task)
-
-    h24_unit = h24[0].get("unit", "kW") if h24 else "kW"
-    h7d_unit = h7d[0].get("unit", "kW") if h7d else "kW"
-    daily_unit = daily[0].get("unit", "kWh") if daily else "kWh"
+        h24, h7d, daily = await asyncio.gather(
+            fetch_comparison("24h", start_date_24h, end_date_24h),
+            fetch_comparison("7d", start_date_7d, end_date_7d),
+            fetch_comparison("7d_daily", start_date_daily, end_date_daily),
+        )
 
     return templates.TemplateResponse("prediction_history.html", {
         "request": request,
@@ -297,15 +382,15 @@ async def prediction_detail(
         "end_date_7d": end_date_7d or "",
         "start_date_daily": start_date_daily or "",
         "end_date_daily": end_date_daily or "",
-        "h24_predictions": h24,
-        "h7d_predictions": h7d,
-        "daily_predictions": daily,
-        "h24_unit": h24_unit,
-        "h7d_unit": h7d_unit,
-        "daily_unit": daily_unit,
-        "h24_avg": round(sum(p["predicted_load"] for p in h24) / len(h24), 1) if h24 else 0,
-        "h7d_avg": round(sum(p["predicted_load"] for p in h7d) / len(h7d), 1) if h7d else 0,
-        "daily_avg": round(sum(p["predicted_load"] for p in daily) / len(daily), 1) if daily else 0,
+        "h24_predictions": h24["predictions"],
+        "h7d_predictions": h7d["predictions"],
+        "daily_predictions": daily["predictions"],
+        "h24_unit": h24["unit"],
+        "h7d_unit": h7d["unit"],
+        "daily_unit": daily["unit"],
+        "h24_avg": h24["avg"],
+        "h7d_avg": h7d["avg"],
+        "daily_avg": daily["avg"],
     })
 
 
@@ -401,6 +486,35 @@ async def create_prediction(tenant_id: str, target_date: str):
             timeout=30.0
         )
         return response.json()
+
+
+@app.post("/api/proxy/predict")
+async def proxy_predict(request: Request):
+    body = await request.json()
+    tenant_id = body.get("tenant_id")
+    model_type = body.get("model_type", "lightgbm")
+    horizon = body.get("horizon", "24h")
+
+    endpoint_map = {
+        "24h": f"{PREDICT_SERVICE}/api/v1/predict/24h",
+        "7d": f"{PREDICT_SERVICE}/api/v1/predict/7d",
+        "7d_daily": f"{PREDICT_SERVICE}/api/v1/predict/7d/daily",
+    }
+    url = endpoint_map.get(horizon)
+    if not url:
+        return {"status": "error", "message": f"Invalid horizon: {horizon}"}
+
+    async with httpx.AsyncClient(timeout=120.0) as client:
+        try:
+            response = await client.post(
+                url,
+                json={"tenant_id": tenant_id, "model_type": model_type},
+            )
+            return response.json()
+        except httpx.ConnectError:
+            return {"status": "error", "message": "无法连接到预测服务"}
+        except Exception as e:
+            return {"status": "error", "message": str(e)}
 
 
 @app.post("/api/import/csv")

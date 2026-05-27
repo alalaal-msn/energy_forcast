@@ -1,278 +1,255 @@
-<!DOCTYPE html>
-<html lang="zh-CN">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>预测历史 - 能源预测系统</title>
-    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
-    <style>
-        * { margin: 0; padding: 0; box-sizing: border-box; }
-        body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background: #f5f7fa; }
-        .container { max-width: 1200px; margin: 0 auto; padding: 20px; }
-        header { background: #fff; padding: 20px; box-shadow: 0 2px 4px rgba(0,0,0,0.1); margin-bottom: 20px; }
-        header h1 { color: #1a73e8; font-size: 24px; }
-        header .nav { display: flex; gap: 15px; margin-top: 15px; }
-        header .nav a { text-decoration: none; color: #5f6368; padding: 8px 16px; border-radius: 4px; }
-        header .nav a:hover, header .nav a.active { background: #e8f0fe; color: #1a73e8; }
-        .card { background: #fff; border-radius: 8px; padding: 20px; margin-bottom: 20px; box-shadow: 0 1px 3px rgba(0,0,0,0.1); }
-        .card h2 { color: #202124; font-size: 18px; margin-bottom: 15px; padding-bottom: 10px; border-bottom: 1px solid #eee; }
-        .summary { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 15px; margin-bottom: 20px; }
-        .summary-item { padding: 15px; background: #f8f9fa; border-radius: 4px; text-align: center; }
-        .summary-item label { display: block; color: #5f6368; font-size: 12px; }
-        .summary-item span { font-size: 24px; color: #202124; font-weight: bold; }
-        table { width: 100%; border-collapse: collapse; }
-        th, td { padding: 12px; text-align: left; border-bottom: 1px solid #eee; }
-        th { background: #f8f9fa; color: #5f6368; font-weight: 500; }
-        .btn { display: inline-block; padding: 8px 16px; background: #1a73e8; color: white; border: none; border-radius: 4px; cursor: pointer; font-size: 14px; text-decoration: none; }
-        .empty { text-align: center; padding: 40px; color: #5f6368; }
-        .chart-box { position: relative; height: 300px; margin-bottom: 20px; }
-    </style>
-</head>
-<body>
-    <header>
-        <div class="container">
-            <h1>⚡ 能源预测系统</h1>
-            <nav class="nav">
-                <a href="/">仪表盘</a>
-                <a href="/tenants">租户管理</a>
-                <a href="/import">导入数据</a>
-                <a href="/models">模型管理</a>
-                <a href="/predictions" class="active">预测记录</a>
-            </nav>
-        </div>
-    </header>
-    <div class="container">
-        <div class="card">
-            <h2>租户: {{ tenant_id }}</h2>
-            <div style="display:flex;gap:10px;align-items:center;margin-top:12px;flex-wrap:wrap;">
-                <a href="/predictions" class="btn">← 返回选择</a>
-            </div>
-        </div>
-
-        <div class="card" id="card-24h">
-            <h2>24小时预测 <small style="color:#5f6368;font-weight:normal;">(小时级)</small></h2>
-            <form data-horizon="24h" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:12px;">
-                <input type="hidden" name="tenant_id" value="{{ tenant_id }}">
-                <label style="font-size:13px;color:#5f6368;">从
-                    <input type="date" name="start_date" value="{{ start_date_24h }}" style="padding:6px 10px;border:1px solid #ddd;border-radius:4px;font-size:13px;">
-                </label>
-                <label style="font-size:13px;color:#5f6368;">到
-                    <input type="date" name="end_date" value="{{ end_date_24h }}" style="padding:6px 10px;border:1px solid #ddd;border-radius:4px;font-size:13px;">
-                </label>
-                <button type="submit" class="btn" style="padding:6px 14px;font-size:13px;">查询</button>
-                <button type="button" class="btn" style="padding:6px 14px;font-size:13px;background:#5f6368;" onclick="clearCard('card-24h')">清除</button>
-            </form>
-            <div id="body-24h">
-            {% if h24_predictions %}
-            <div class="summary">
-                <div class="summary-item"><label>记录数</label><span>{{ h24_predictions|length }}</span></div>
-                <div class="summary-item"><label>平均预测值</label><span>{{ "%.1f"|format(h24_avg) }} {{ h24_unit }}</span></div>
-            </div>
-            <div class="chart-box"><canvas id="h24Chart"></canvas></div>
-            <table>
-                <tr><th>目标时间</th><th>预测值 ({{ h24_unit }})</th><th>实际值</th><th>偏差%</th><th>置信区间</th><th>创建时间</th></tr>
-                {% for p in h24_predictions %}
-                <tr>
-                    <td>{{ p.target_date[:16] }}</td>
-                    <td>{{ "%.2f"|format(p.predicted_load) }}</td>
-                    <td id="act-24h-{{ loop.index0 }}">—</td>
-                    <td id="err-24h-{{ loop.index0 }}">—</td>
-                    <td>{{ "%.2f"|format(p.confidence_lower) }} - {{ "%.2f"|format(p.confidence_upper) }}</td>
-                    <td>{{ p.created_at[:19] | replace('T', ' ') }}</td>
-                </tr>
-                {% endfor %}
-            </table>
-            {% else %}
-            <div class="empty">暂无24小时预测记录</div>
-            {% endif %}
-            </div>
-        </div>
-
-        <div class="card" id="card-7d">
-            <h2>7天预测 <small style="color:#5f6368;font-weight:normal;">(小时级)</small></h2>
-            <form data-horizon="7d" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:12px;">
-                <input type="hidden" name="tenant_id" value="{{ tenant_id }}">
-                <label style="font-size:13px;color:#5f6368;">从
-                    <input type="date" name="start_date" value="{{ start_date_7d }}" style="padding:6px 10px;border:1px solid #ddd;border-radius:4px;font-size:13px;">
-                </label>
-                <label style="font-size:13px;color:#5f6368;">到
-                    <input type="date" name="end_date" value="{{ end_date_7d }}" style="padding:6px 10px;border:1px solid #ddd;border-radius:4px;font-size:13px;">
-                </label>
-                <button type="submit" class="btn" style="padding:6px 14px;font-size:13px;">查询</button>
-                <button type="button" class="btn" style="padding:6px 14px;font-size:13px;background:#5f6368;" onclick="clearCard('card-7d')">清除</button>
-            </form>
-            <div id="body-7d">
-            {% if h7d_predictions %}
-            <div class="summary">
-                <div class="summary-item"><label>记录数</label><span>{{ h7d_predictions|length }}</span></div>
-                <div class="summary-item"><label>平均预测值</label><span>{{ "%.1f"|format(h7d_avg) }} {{ h7d_unit }}</span></div>
-            </div>
-            <div class="chart-box"><canvas id="h7dChart"></canvas></div>
-            <table>
-                <tr><th>目标时间</th><th>预测值 ({{ h7d_unit }})</th><th>实际值</th><th>偏差%</th><th>置信区间</th><th>创建时间</th></tr>
-                {% for p in h7d_predictions %}
-                <tr>
-                    <td>{{ p.target_date[:16] }}</td>
-                    <td>{{ "%.2f"|format(p.predicted_load) }}</td>
-                    <td id="act-7d-{{ loop.index0 }}">—</td>
-                    <td id="err-7d-{{ loop.index0 }}">—</td>
-                    <td>{{ "%.2f"|format(p.confidence_lower) }} - {{ "%.2f"|format(p.confidence_upper) }}</td>
-                    <td>{{ p.created_at[:19] | replace('T', ' ') }}</td>
-                </tr>
-                {% endfor %}
-            </table>
-            {% else %}
-            <div class="empty">暂无7天小时级预测记录</div>
-            {% endif %}
-            </div>
-        </div>
-
-        <div class="card" id="card-daily">
-            <h2>7天预测 <small style="color:#5f6368;font-weight:normal;">(天级)</small></h2>
-            <form data-horizon="7d_daily" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:12px;">
-                <input type="hidden" name="tenant_id" value="{{ tenant_id }}">
-                <label style="font-size:13px;color:#5f6368;">从
-                    <input type="date" name="start_date" value="{{ start_date_daily }}" style="padding:6px 10px;border:1px solid #ddd;border-radius:4px;font-size:13px;">
-                </label>
-                <label style="font-size:13px;color:#5f6368;">到
-                    <input type="date" name="end_date" value="{{ end_date_daily }}" style="padding:6px 10px;border:1px solid #ddd;border-radius:4px;font-size:13px;">
-                </label>
-                <button type="submit" class="btn" style="padding:6px 14px;font-size:13px;">查询</button>
-                <button type="button" class="btn" style="padding:6px 14px;font-size:13px;background:#5f6368;" onclick="clearCard('card-daily')">清除</button>
-            </form>
-            <div id="body-daily">
-            {% if daily_predictions %}
-            <div class="summary">
-                <div class="summary-item"><label>记录数</label><span>{{ daily_predictions|length }}</span></div>
-                <div class="summary-item"><label>平均预测值</label><span>{{ "%.1f"|format(daily_avg) }} {{ daily_unit }}</span></div>
-            </div>
-            <div class="chart-box"><canvas id="dailyChart"></canvas></div>
-            <table>
-                <tr><th>目标日期</th><th>预测值 ({{ daily_unit }})</th><th>实际值</th><th>偏差%</th><th>置信区间</th><th>创建时间</th></tr>
-                {% for p in daily_predictions %}
-                <tr>
-                    <td>{{ p.target_date[:10] }}</td>
-                    <td>{{ "%.2f"|format(p.predicted_load) }}</td>
-                    <td id="act-daily-{{ loop.index0 }}">—</td>
-                    <td id="err-daily-{{ loop.index0 }}">—</td>
-                    <td>{{ "%.2f"|format(p.confidence_lower) }} - {{ "%.2f"|format(p.confidence_upper) }}</td>
-                    <td>{{ p.created_at[:19] | replace('T', ' ') }}</td>
-                </tr>
-                {% endfor %}
-            </table>
-            {% else %}
-            <div class="empty">暂无天级预测记录</div>
-            {% endif %}
-            </div>
-        </div>
+{% extends "base.html" %}
+{% block title %}预测历史 - 能源预测系统{% endblock %}
+{% block nav_predictions %}class="active"{% endblock %}
+{% block extra_style %}
+.summary { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 15px; margin-bottom: 20px; }
+.summary-item { padding: 15px; background: #f8f9fa; border-radius: 4px; text-align: center; }
+.summary-item label { display: block; color: #5f6368; font-size: 12px; }
+.summary-item span { font-size: 24px; color: #202124; font-weight: bold; }
+.chart-box { position: relative; height: 300px; margin-bottom: 20px; }
+{% endblock %}
+{% block content %}
+<div class="card">
+    <h2>租户: {{ tenant_id }}</h2>
+    <div style="display:flex;gap:10px;align-items:center;margin-top:12px;flex-wrap:wrap;">
+        <a href="/predictions" class="btn btn-sm">← 返回选择</a>
+        <a href="/tenants/{{ tenant_id }}" class="btn btn-sm btn-cancel">租户详情</a>
     </div>
+</div>
 
-    <script>
-        const charts = {};
+<div class="card" id="card-24h">
+    <h2>24小时预测 <small style="color:#5f6368;font-weight:normal;">(小时级)</small></h2>
+    <form data-horizon="24h" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:12px;">
+        <input type="hidden" name="tenant_id" value="{{ tenant_id }}">
+        <label style="font-size:13px;color:#5f6368;">从
+            <input type="date" name="start_date" value="{{ start_date_24h }}" style="padding:6px 10px;border:1px solid #ddd;border-radius:4px;font-size:13px;">
+        </label>
+        <label style="font-size:13px;color:#5f6368;">到
+            <input type="date" name="end_date" value="{{ end_date_24h }}" style="padding:6px 10px;border:1px solid #ddd;border-radius:4px;font-size:13px;">
+        </label>
+        <button type="submit" class="btn btn-sm">查询</button>
+        <button type="button" class="btn btn-sm btn-cancel" onclick="clearCard('card-24h')">清除</button>
+    </form>
+    <div id="body-24h">
+    {% if h24_predictions %}
+    <div class="summary">
+        <div class="summary-item"><label>记录数</label><span>{{ h24_predictions|length }}</span></div>
+        <div class="summary-item"><label>平均预测值</label><span>{{ "%.1f"|format(h24_avg) }} {{ h24_unit }}</span></div>
+    </div>
+    <div class="chart-box"><canvas id="h24Chart"></canvas></div>
+    <table>
+        <tr><th>目标时间</th><th>预测值 ({{ h24_unit }})</th><th>实际值</th><th>偏差%</th><th>置信区间</th><th>创建时间</th></tr>
+        {% for p in h24_predictions %}
+        <tr>
+            <td>{{ p.target_date[:16] }}</td>
+            <td>{{ "%.2f"|format(p.predicted_load) }}</td>
+            <td>{{ "%.2f"|format(p.actual_load) if p.actual_load is not none else '—' }}</td>
+            <td>{{ "%.1f"|format(p.error_pct) if p.error_pct is not none else '—' }}</td>
+            <td>{{ "%.2f"|format(p.confidence_lower) }} - {{ "%.2f"|format(p.confidence_upper) }}</td>
+            <td>{{ p.created_at[:19] | replace('T', ' ') }}</td>
+        </tr>
+        {% endfor %}
+    </table>
+    {% else %}
+    <div class="empty">暂无24小时预测记录</div>
+    {% endif %}
+    </div>
+</div>
 
-        function renderChart(canvasId, predictions, unit, title) {
+<div class="card" id="card-7d">
+    <h2>7天预测 <small style="color:#5f6368;font-weight:normal;">(小时级)</small></h2>
+    <form data-horizon="7d" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:12px;">
+        <input type="hidden" name="tenant_id" value="{{ tenant_id }}">
+        <label style="font-size:13px;color:#5f6368;">从
+            <input type="date" name="start_date" value="{{ start_date_7d }}" style="padding:6px 10px;border:1px solid #ddd;border-radius:4px;font-size:13px;">
+        </label>
+        <label style="font-size:13px;color:#5f6368;">到
+            <input type="date" name="end_date" value="{{ end_date_7d }}" style="padding:6px 10px;border:1px solid #ddd;border-radius:4px;font-size:13px;">
+        </label>
+        <button type="submit" class="btn btn-sm">查询</button>
+        <button type="button" class="btn btn-sm btn-cancel" onclick="clearCard('card-7d')">清除</button>
+    </form>
+    <div id="body-7d">
+    {% if h7d_predictions %}
+    <div class="summary">
+        <div class="summary-item"><label>记录数</label><span>{{ h7d_predictions|length }}</span></div>
+        <div class="summary-item"><label>平均预测值</label><span>{{ "%.1f"|format(h7d_avg) }} {{ h7d_unit }}</span></div>
+    </div>
+    <div class="chart-box"><canvas id="h7dChart"></canvas></div>
+    <table>
+        <tr><th>目标时间</th><th>预测值 ({{ h7d_unit }})</th><th>实际值</th><th>偏差%</th><th>置信区间</th><th>创建时间</th></tr>
+        {% for p in h7d_predictions %}
+        <tr>
+            <td>{{ p.target_date[:16] }}</td>
+            <td>{{ "%.2f"|format(p.predicted_load) }}</td>
+            <td>{{ "%.2f"|format(p.actual_load) if p.actual_load is not none else '—' }}</td>
+            <td>{{ "%.1f"|format(p.error_pct) if p.error_pct is not none else '—' }}</td>
+            <td>{{ "%.2f"|format(p.confidence_lower) }} - {{ "%.2f"|format(p.confidence_upper) }}</td>
+            <td>{{ p.created_at[:19] | replace('T', ' ') }}</td>
+        </tr>
+        {% endfor %}
+    </table>
+    {% else %}
+    <div class="empty">暂无7天小时级预测记录</div>
+    {% endif %}
+    </div>
+</div>
+
+<div class="card" id="card-daily">
+    <h2>7天预测 <small style="color:#5f6368;font-weight:normal;">(天级)</small></h2>
+    <form data-horizon="7d_daily" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:12px;">
+        <input type="hidden" name="tenant_id" value="{{ tenant_id }}">
+        <label style="font-size:13px;color:#5f6368;">从
+            <input type="date" name="start_date" value="{{ start_date_daily }}" style="padding:6px 10px;border:1px solid #ddd;border-radius:4px;font-size:13px;">
+        </label>
+        <label style="font-size:13px;color:#5f6368;">到
+            <input type="date" name="end_date" value="{{ end_date_daily }}" style="padding:6px 10px;border:1px solid #ddd;border-radius:4px;font-size:13px;">
+        </label>
+        <button type="submit" class="btn btn-sm">查询</button>
+        <button type="button" class="btn btn-sm btn-cancel" onclick="clearCard('card-daily')">清除</button>
+    </form>
+    <div id="body-daily">
+    {% if daily_predictions %}
+    <div class="summary">
+        <div class="summary-item"><label>记录数</label><span>{{ daily_predictions|length }}</span></div>
+        <div class="summary-item"><label>平均预测值</label><span>{{ "%.1f"|format(daily_avg) }} {{ daily_unit }}</span></div>
+    </div>
+    <div class="chart-box"><canvas id="dailyChart"></canvas></div>
+    <table>
+        <tr><th>目标日期</th><th>预测值 ({{ daily_unit }})</th><th>实际值</th><th>偏差%</th><th>置信区间</th><th>创建时间</th></tr>
+        {% for p in daily_predictions %}
+        <tr>
+            <td>{{ p.target_date[:10] }}</td>
+            <td>{{ "%.2f"|format(p.predicted_load) }}</td>
+            <td>{{ "%.2f"|format(p.actual_load) if p.actual_load is not none else '—' }}</td>
+            <td>{{ "%.1f"|format(p.error_pct) if p.error_pct is not none else '—' }}</td>
+            <td>{{ "%.2f"|format(p.confidence_lower) }} - {{ "%.2f"|format(p.confidence_upper) }}</td>
+            <td>{{ p.created_at[:19] | replace('T', ' ') }}</td>
+        </tr>
+        {% endfor %}
+    </table>
+    {% else %}
+    <div class="empty">暂无天级预测记录</div>
+    {% endif %}
+    </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script>
+    const charts = {};
+
+    function renderChart(canvasId, predictions, unit, title) {
+        const existing = charts[canvasId];
+        if (existing) existing.destroy();
+
+        if (predictions.length === 0) return;
+        predictions.sort((a, b) => new Date(a.target_date) - new Date(b.target_date));
+        const labels = predictions.map(p => {
+            const d = new Date(p.target_date);
+            if (unit === 'kWh') return d.toLocaleDateString('zh-CN', { month: 'numeric', day: 'numeric' });
+            return d.toLocaleString('zh-CN', { month: 'numeric', day: 'numeric', hour: '2-digit' });
+        });
+
+        const datasets = [
+            { label: '预测值 (' + unit + ')', data: predictions.map(p => p.predicted_load), borderColor: '#1a73e8', backgroundColor: 'rgba(26,115,232,0.1)', fill: true, tension: 0.3, pointRadius: 4, pointBackgroundColor: '#1a73e8' },
+            { label: '置信上限', data: predictions.map(p => p.confidence_upper), borderColor: '#34a853', borderDash: [5,5], fill: false, pointRadius: 0 },
+            { label: '置信下限', data: predictions.map(p => p.confidence_lower), borderColor: '#ea4335', borderDash: [5,5], fill: false, pointRadius: 0 }
+        ];
+        const actualData = predictions.map(p => p.actual_load);
+        if (actualData.some(v => v !== null)) {
+            datasets.push({ label: '实际值 (' + unit + ')', data: actualData, borderColor: '#f9ab00', backgroundColor: 'rgba(249,171,0,0.1)', fill: false, tension: 0.3, pointRadius: 5, pointBackgroundColor: '#f9ab00' });
+        }
+
+        charts[canvasId] = new Chart(document.getElementById(canvasId).getContext('2d'), {
+            type: 'line',
+            data: { labels: labels, datasets: datasets },
+            options: {
+                responsive: true, maintainAspectRatio: false,
+                plugins: { title: { display: true, text: title, font: { size: 14 } }, legend: { position: 'bottom' } },
+                scales: { y: { beginAtZero: false, title: { display: true, text: unit } } }
+            }
+        });
+    }
+
+    async function loadCard(cardId, horizon, startDate, endDate) {
+        const body = document.getElementById('body-' + cardId.split('-')[1]);
+        body.innerHTML = '<div class="empty">加载中...</div>';
+
+        let url = `/api/comparison/${encodeURIComponent('{{ tenant_id }}')}/${encodeURIComponent(horizon)}`;
+        const params = [];
+        if (startDate) params.push(`start_date=${encodeURIComponent(startDate)}`);
+        if (endDate) params.push(`end_date=${encodeURIComponent(endDate)}`);
+        if (params.length) url += '?' + params.join('&');
+
+        let data;
+        try {
+            const resp = await fetch(url);
+            data = await resp.json();
+        } catch (err) {
+            body.innerHTML = '<div class="empty">加载失败: ' + err.message + '</div>';
+            return;
+        }
+
+        const preds = data.predictions || [];
+        const unit = data.unit;
+        const avg = data.avg;
+
+        const canvasId = cardId === 'card-24h' ? 'h24Chart' : cardId === 'card-7d' ? 'h7dChart' : 'dailyChart';
+        const titles = { 'card-24h': '24小时预测', 'card-7d': '7天小时级预测', 'card-daily': '7天天级预测' };
+        const title = titles[cardId];
+
+        if (preds.length === 0) {
+            body.innerHTML = '<div class="empty">暂无' + title + '记录</div>';
             const existing = charts[canvasId];
             if (existing) existing.destroy();
-
-            if (predictions.length === 0) return;
-            predictions.sort((a, b) => new Date(a.target_date) - new Date(b.target_date));
-            const labels = predictions.map(p => {
-                const d = new Date(p.target_date);
-                if (unit === 'kWh') return d.toLocaleDateString('zh-CN', { month: 'numeric', day: 'numeric' });
-                return d.toLocaleString('zh-CN', { month: 'numeric', day: 'numeric', hour: '2-digit' });
-            });
-
-            const datasets = [
-                { label: '预测值 (' + unit + ')', data: predictions.map(p => p.predicted_load), borderColor: '#1a73e8', backgroundColor: 'rgba(26,115,232,0.1)', fill: true, tension: 0.3, pointRadius: 4, pointBackgroundColor: '#1a73e8' },
-                { label: '置信上限', data: predictions.map(p => p.confidence_upper), borderColor: '#34a853', borderDash: [5,5], fill: false, pointRadius: 0 },
-                { label: '置信下限', data: predictions.map(p => p.confidence_lower), borderColor: '#ea4335', borderDash: [5,5], fill: false, pointRadius: 0 }
-            ];
-            const actualData = predictions.map(p => p.actual_load);
-            if (actualData.some(v => v !== null)) {
-                datasets.push({ label: '实际值 (' + unit + ')', data: actualData, borderColor: '#f9ab00', backgroundColor: 'rgba(249,171,0,0.1)', fill: false, tension: 0.3, pointRadius: 5, pointBackgroundColor: '#f9ab00' });
-            }
-
-            charts[canvasId] = new Chart(document.getElementById(canvasId).getContext('2d'), {
-                type: 'line',
-                data: { labels: labels, datasets: datasets },
-                options: {
-                    responsive: true, maintainAspectRatio: false,
-                    plugins: { title: { display: true, text: title, font: { size: 14 } }, legend: { position: 'bottom' } },
-                    scales: { y: { beginAtZero: false, title: { display: true, text: unit } } }
-                }
-            });
+            return;
         }
 
-        async function loadCard(cardId, horizon, startDate, endDate) {
-            let url = `/api/comparison/${encodeURIComponent('{{ tenant_id }}')}/${encodeURIComponent(horizon)}`;
-            const params = [];
-            if (startDate) params.push(`start_date=${encodeURIComponent(startDate)}`);
-            if (endDate) params.push(`end_date=${encodeURIComponent(endDate)}`);
-            if (params.length) url += '?' + params.join('&');
-            const resp = await fetch(url);
-            const data = await resp.json();
-            const preds = data.predictions || [];
-            const unit = data.unit;
-            const avg = data.avg;
+        let html = '<div class="summary">'
+            + '<div class="summary-item"><label>记录数</label><span>' + preds.length + '</span></div>'
+            + '<div class="summary-item"><label>平均预测值</label><span>' + avg.toFixed(1) + ' ' + unit + '</span></div>'
+            + '</div>'
+            + '<div class="chart-box"><canvas id="' + canvasId + '"></canvas></div>'
+            + '<table><tr><th>' + (horizon === '7d_daily' ? '目标日期' : '目标时间') + '</th><th>预测值 (' + unit + ')</th><th>实际值</th><th>偏差%</th><th>置信区间</th><th>创建时间</th></tr>';
 
-            const body = document.getElementById('body-' + cardId.split('-')[1]);
-            const canvasId = cardId === 'card-24h' ? 'h24Chart' : cardId === 'card-7d' ? 'h7dChart' : 'dailyChart';
-            const titles = { 'card-24h': '24小时预测', 'card-7d': '7天小时级预测', 'card-daily': '7天天级预测' };
-            const title = titles[cardId];
-
-            if (preds.length === 0) {
-                body.innerHTML = '<div class="empty">暂无' + title + '记录</div>';
-                const existing = charts[canvasId];
-                if (existing) existing.destroy();
-                return;
-            }
-
-            let html = '<div class="summary">'
-                + '<div class="summary-item"><label>记录数</label><span>' + preds.length + '</span></div>'
-                + '<div class="summary-item"><label>平均预测值</label><span>' + avg.toFixed(1) + ' ' + unit + '</span></div>'
-                + '</div>'
-                + '<div class="chart-box"><canvas id="' + canvasId + '"></canvas></div>'
-                + '<table><tr><th>' + (horizon === '7d_daily' ? '目标日期' : '目标时间') + '</th><th>预测值 (' + unit + ')</th><th>实际值</th><th>偏差%</th><th>置信区间</th><th>创建时间</th></tr>';
-
-            for (const p of preds) {
-                const dateStr = horizon === '7d_daily' ? p.target_date.slice(0, 10) : p.target_date.slice(0, 16);
-                const createdStr = (p.created_at || '').replace('T', ' ');
-                const actual = p.actual_load;
-                const err = p.error_pct;
-                const actualHtml = actual !== null ? actual.toFixed(2) : '—';
-                const errHtml = err !== null ? err.toFixed(1) + '%' : '—';
-                html += '<tr><td>' + dateStr + '</td><td>' + p.predicted_load.toFixed(2) + '</td><td>'
-                    + actualHtml + '</td><td>' + errHtml + '</td><td>'
-                    + p.confidence_lower.toFixed(2) + ' - ' + p.confidence_upper.toFixed(2) + '</td><td>'
-                    + createdStr.slice(0, 19) + '</td></tr>';
-            }
-            html += '</table>';
-            body.innerHTML = html;
-            renderChart(canvasId, preds, unit, title);
+        for (const p of preds) {
+            const dateStr = horizon === '7d_daily' ? p.target_date.slice(0, 10) : p.target_date.slice(0, 16);
+            const createdStr = (p.created_at || '').replace('T', ' ');
+            const actual = p.actual_load;
+            const err = p.error_pct;
+            const actualHtml = actual != null ? actual.toFixed(2) : '—';
+            const errHtml = err != null ? err.toFixed(1) + '%' : '—';
+            html += '<tr><td>' + dateStr + '</td><td>' + p.predicted_load.toFixed(2) + '</td><td>'
+                + actualHtml + '</td><td>' + errHtml + '</td><td>'
+                + p.confidence_lower.toFixed(2) + ' - ' + p.confidence_upper.toFixed(2) + '</td><td>'
+                + createdStr.slice(0, 19) + '</td></tr>';
         }
+        html += '</table>';
+        body.innerHTML = html;
+        renderChart(canvasId, preds, unit, title);
+    }
 
-        function clearCard(cardId) {
-            const form = document.querySelector('#' + cardId + ' form');
-            form.querySelectorAll('input[type=date]').forEach(i => i.value = '');
-            form.requestSubmit();
-        }
+    function clearCard(cardId) {
+        const form = document.querySelector('#' + cardId + ' form');
+        form.querySelectorAll('input[type=date]').forEach(i => i.value = '');
+        form.requestSubmit();
+    }
 
-        document.querySelectorAll('.card form').forEach(f => {
-            f.addEventListener('submit', function(e) {
-                e.preventDefault();
-                const horizon = this.dataset.horizon;
-                const start = this.querySelector('input[name=start_date]').value;
-                const end = this.querySelector('input[name=end_date]').value;
-                const cardId = this.closest('.card').id;
-                loadCard(cardId, horizon, start, end);
-            });
+    document.querySelectorAll('.card form').forEach(f => {
+        f.addEventListener('submit', function(e) {
+            e.preventDefault();
+            const horizon = this.dataset.horizon;
+            const start = this.querySelector('input[name=start_date]').value;
+            const end = this.querySelector('input[name=end_date]').value;
+            const cardId = this.closest('.card').id;
+            loadCard(cardId, horizon, start, end);
         });
+    });
 
-        window.addEventListener('DOMContentLoaded', function() {
-            loadCard('card-24h', '24h', '', '');
-            loadCard('card-7d', '7d', '', '');
-            loadCard('card-daily', '7d_daily', '', '');
-        });
-    </script>
-</body>
-</html>
+    window.addEventListener('DOMContentLoaded', function() {
+        loadCard('card-24h', '24h', '', '');
+        loadCard('card-7d', '7d', '', '');
+        loadCard('card-daily', '7d_daily', '', '');
+    });
+</script>
+{% endblock %}
